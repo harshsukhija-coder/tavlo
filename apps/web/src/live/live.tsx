@@ -72,7 +72,17 @@ function Auth({ register }: { register: boolean }) {
           <ThemeSwitch />
         </div>
         <div>
-          <h1>{register ? 'Open your restaurant' : 'Welcome back'}</h1>
+          <h1>
+            {register ? (
+              <>
+                Open your <em>restaurant</em>
+              </>
+            ) : (
+              <>
+                Welcome <em>back</em>
+              </>
+            )}
+          </h1>
           <p>
             {register
               ? 'Start with a ready-to-edit menu and 12 tables.'
@@ -99,12 +109,6 @@ function Auth({ register }: { register: boolean }) {
           Ordering food? Continue as a guest <ChevronRight size={17} />
         </a>
       </div>
-      <div className="auth-photo">
-        <div className="photo-mark">
-          <ChefHat />
-          Tavlo
-        </div>
-      </div>
     </div>
   )
 }
@@ -116,7 +120,7 @@ export default function Live({ page }: { page: string }) {
 }
 function LoadingHome() {
   useEffect(() => location.replace('/'), [])
-  return <Loading />
+  return <Loading scene="home" />
 }
 function Workspace({ start }: { start: string }) {
   const [profile, identify] = useState<Profile>(),
@@ -271,7 +275,17 @@ function Workspace({ start }: { start: string }) {
     pos: (
       <>
         <Head
-          title={fromTable ? 'New order · Table ' + table : 'New order'}
+          title={
+            fromTable ? (
+              <>
+                New order · <em>Table {table}</em>
+              </>
+            ) : (
+              <>
+                New <em>order</em>
+              </>
+            )
+          }
           subtitle={fromTable ? data.restaurant.name : 'Choose dishes, then assign a table in the cart.'}
         >
           <Button variant="outline" onClick={() => go(fromTable ? 'tables' + location.search : 'tables')}>

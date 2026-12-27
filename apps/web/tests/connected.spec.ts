@@ -1,6 +1,36 @@
 import { test, expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 
+test('slow connections show rotating tips and skeletons until content is ready', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 760 })
+  let release!: () => void
+  const ready = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/public/restaurants', async (route) => {
+    await ready
+    await route.fulfill({ json: [] })
+  })
+  await page.goto('/restaurants', { waitUntil: 'domcontentloaded' })
+  const screen = page.locator('.wait-scene[data-view=directory]')
+  try {
+    await expect(screen.locator('.skeleton-rows')).toBeVisible()
+    await expect(screen.locator('.wait-message')).toHaveText('Finding restaurants')
+    await expect(screen.locator('.wait-tip')).toContainText('Search by restaurant name', { timeout: 7000 })
+    await expect(screen.locator('.wait-message')).toHaveText('Setting the tables')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+  } finally {
+    release()
+  }
+  await expect(page.getByText('No restaurants have joined yet.', { exact: false })).toBeVisible()
+  await expect(screen).toHaveCount(0)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.route('**/api/public/restaurants/*', () => {})
+  await page.goto('/dine/' + randomUUID(), { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('.wait-dishes')).toBeVisible()
+  await expect(page.locator('.wait-message i').first()).toHaveCSS('animation-name', 'none')
+})
+
 test('animated landing supports pause and reduced motion on a phone', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
@@ -25,6 +55,39 @@ test('animated landing supports pause and reduced motion on a phone', async ({ p
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
   await page.getByRole('link', { name: 'Find a restaurant' }).click()
   await expect(page).toHaveURL(/restaurants$/)
+})
+
+test('Tavlo branding and theme follow a guest from the homepage to sign-in and training', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/')
+  const logo = page.locator('.tavlo-symbol:visible').first()
+  const checkLogo = async () => {
+    await expect(logo).toBeVisible()
+    await expect(logo).toHaveAttribute('src', '/icon.svg')
+    await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+  }
+  await checkLogo()
+  const titleStyle = () =>
+    page
+      .locator('h1')
+      .first()
+      .evaluate((el) => {
+        const { color, fontFamily } = getComputedStyle(el)
+        return { color, fontFamily }
+      })
+  const dark = await titleStyle()
+  await page.getByRole('button', { name: 'Use light theme' }).click()
+  const light = await titleStyle()
+  expect(light.color).not.toBe(dark.color)
+  for (const path of ['/login', '/signup', '/training']) {
+    await page.goto(path)
+    await checkLogo()
+    await expect.poll(titleStyle).toEqual(light)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+  }
+  await expect(page.locator('.mobile-brand .tavlo-symbol')).toBeInViewport()
 })
 
 test('owner creates combo, phone guest orders, kitchen prepares and owner settles', async ({

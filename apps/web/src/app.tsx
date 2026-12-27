@@ -1,4 +1,5 @@
 'use client'
+import { LoadingScreen } from './loading'
 import { useEffect, useRef, useState } from 'react'
 import {
   Check,
@@ -665,13 +666,7 @@ export default function App() {
         <a href="/training">Return home</a>
       </div>
     )
-  if (!session)
-    return (
-      <div className="loading">
-        <Logo />
-        Opening workspace…
-      </div>
-    )
+  if (!session) return <LoadingScreen scene="training" />
   const { list, tenant, outlet, data, user } = session
   const isPublic = ['welcome', 'pricing', 'signup', 'login', 'demo'].includes(screen)
   const locked = !!sessionStorage.getItem('locked')

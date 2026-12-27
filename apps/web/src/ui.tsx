@@ -1,3 +1,4 @@
+import { Brand } from './brand'
 import {
   createContext,
   useContext,
@@ -49,11 +50,7 @@ export const field = (f: FormData, name: string) => String(f.get(name) ?? '').tr
 export function Logo() {
   return (
     <div className="logo">
-      <svg width="36" height="36" viewBox="0 0 40 40" fill="currentColor" aria-hidden="true">
-        <path d="M1 7c0-1 .8-2 2-2h34c1.2 0 2 1 2 2a9 9 0 0 1-9 9H10a9 9 0 0 1-9-9Z" />
-        <path d="M11 19h18l-4.5 13c-1 3-4 5-8 5h-4a2 2 0 0 1-2-2l3.5-10z" />
-      </svg>
-      Tavlo
+      <Brand />
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { SkeletonRows } from '../loading'
 import { descriptions } from './access'
 import { Choice } from './choice'
 import { useEffect, useState } from 'react'
@@ -22,7 +23,7 @@ import { Credentials, SignUpFields } from './shared'
 import type { Org } from './types'
 import { paise } from '../money'
 export function Tenants() {
-  const [list, set] = useState<Org[]>([]),
+  const [list, set] = useState<Org[]>(),
     [dialog, open] = useState<Org | 'new'>(),
     [error, fail] = useState('')
   async function load() {
@@ -45,7 +46,8 @@ export function Tenants() {
       </Head>
       {error && <p className="problem">{error}</p>}
       <div className="cards-v">
-        {list.map((t) => (
+        {!list && !error && <SkeletonRows count={3} />}
+        {list?.map((t) => (
           <div key={t.id} className="surface-v vstack">
             <div className="bill-line">
               <h3 className="title-icon">

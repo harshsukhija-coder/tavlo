@@ -59,25 +59,42 @@ const staffColumns = {
   restaurantId: s.users.restaurantId,
   active: s.users.active,
 }
-const attempts = new Map<string, { count: number; until: number }>()
-function throttle(bucket: string, max = 12) {
-  const now = Date.now()
-  if (attempts.size > 1000) for (const [k, v] of attempts) if (v.until < now) attempts.delete(k)
-  let record = attempts.get(bucket)
-  if (!record || record.until < now) {
-    record = { count: 0, until: now + 60000 }
-    attempts.set(bucket, record)
-  }
-  if (++record.count > max) reject('Too many attempts. Try again in a minute.', 429)
+// A single atomic counter per key works across all Vercel instances.
+async function throttle(key: string, max = 12) {
+  const limits = s.requestLimits
+  const minute = sql`now() + interval '1 minute'`
+  const [entry] = await db
+    .insert(limits)
+    .values({ bucket: digest(key), hits: 1, expires: minute })
+    .onConflictDoUpdate({
+      target: limits.bucket,
+      set: {
+        hits: sql`case when ${limits.expires} <= now() then 1 else ${limits.hits} + 1 end`,
+        expires: sql`case when ${limits.expires} <= now() then ${minute} else ${limits.expires} end`,
+      },
+    })
+    .returning({ hits: limits.hits })
+  if (Math.random() < 0.02) await db.delete(limits).where(sql`${limits.expires} < now()`)
+  if (entry.hits > max) reject('Too many attempts. Try again in a minute.', 429)
 }
-api.use('*', bodyLimit({ maxSize: 131072 }))
+function isProductUpload(c: Context) {
+  return (
+    /^\/api\/products(?:\/[\da-f-]+)?$/i.test(c.req.path) &&
+    ['POST', 'PATCH'].includes(c.req.method) &&
+    c.req.header('content-type')?.startsWith('multipart/form-data;')
+  )
+}
+const smallBody = bodyLimit({ maxSize: 131072 })
+const photoBody = bodyLimit({ maxSize: 4 * 1024 * 1024 + 16384 })
+api.use('*', (c, next) => (isProductUpload(c) ? photoBody : smallBody)(c, next))
 api.use('*', async (c, next) => {
   c.header('Cache-Control', 'no-store')
   if (c.req.method !== 'GET') {
     const origin = c.req.header('origin')
     if (origin && (!/^https?:\/\//.test(origin) || new URL(origin).host !== c.req.header('host')))
       reject('Wrong request origin.', 403)
-    if (!c.req.header('content-type')?.includes('application/json')) reject('Use JSON.')
+    if (!isProductUpload(c) && !c.req.header('content-type')?.includes('application/json'))
+      reject('Use JSON.')
   }
   await next()
 })
@@ -134,7 +151,7 @@ function record(tx: Tx, id: string, user: User, action: string) {
 }
 api.post('/login', async (c) => {
   const body = z.object({ email, password: z.string().max(120) }).parse(await c.req.json())
-  throttle('login:' + body.email)
+  await throttle('login:' + body.email)
   const [u] = await db
     .select({ id: s.users.id, hash: s.users.hash })
     .from(s.users)
@@ -150,7 +167,8 @@ api.post('/logout', async (c) => {
   return c.json({ ok: true })
 })
 api.post('/signup', async (c) => {
-  throttle('signup', 30)
+  const ip = process.env.VERCEL ? c.req.header('x-vercel-forwarded-for') : 'local'
+  await throttle('signup:' + (ip || 'unknown'), 30)
   const { userId } = await createOrg(signupSchema.parse(await c.req.json()))
   await issue(c, userId)
   return c.json({ ok: true }, 201)
@@ -210,7 +228,7 @@ const productSchema = z.object({
   name,
   category: name,
   diet: z.enum(['Veg', 'Non-veg', 'Egg']),
-  photo: z.int().min(0).max(15).nullable(),
+  photo: z.int().min(0).max(2147483647).nullable(),
   starter: z.boolean().optional(),
   price,
   description: z.string().trim().max(360),
@@ -237,13 +255,7 @@ api.get('/products', async (c) => {
       .split(/\s+/)
       .filter(Boolean)
       .map((word) => {
-        const pattern =
-          '%' +
-          word.replace(
-            /[\\%_]/g,
-            '\\  return c.json(await db.select().from(s.products).orderBy(asc(s.products.name)))',
-          ) +
-          '%'
+        const pattern = '%' + word.replace(/[\\%_]/g, '\\$&') + '%'
         return or(ilike(p.name, pattern), ilike(p.category, pattern))
       }),
   )
@@ -262,23 +274,49 @@ api.get('/products', async (c) => {
   ])
   return c.json({ items, total, page, limit, categories: categories.map((c) => c.category) })
 })
-api.post('/products', async (c) => {
+async function saveProduct(c: Context) {
   permit(await auth(c), platformOnly)
-  const [p] = await db
-    .insert(s.products)
-    .values(productSchema.parse(await c.req.json()))
-    .returning()
-  return c.json(p, 201)
-})
-api.patch('/products/:id', async (c) => {
-  permit(await auth(c), platformOnly)
-  const [p] = await db
-    .update(s.products)
-    .set(productSchema.parse(await c.req.json()))
-    .where(eq(s.products.id, anyId.parse(c.req.param('id'))))
-    .returning()
-  return c.json(p ?? reject('Unknown product.', 404))
-})
+  const id = c.req.method === 'PATCH' ? anyId.parse(c.req.param('id')) : undefined
+  const form = isProductUpload(c) ? await c.req.formData() : undefined
+  const values = productSchema.parse(form ? JSON.parse(String(form.get('fields'))) : await c.req.json())
+  let bytes: Buffer | undefined
+  if (form) {
+    if (!process.env.TAVLO_S3_BUCKET) reject('Product storage is not configured.')
+    const file = form.get('image')
+    if (!(file instanceof File) || !file.size || file.size > 4 * 1024 * 1024)
+      reject('Choose a photo up to 4 MB.')
+    const { default: sharp } = await import('sharp')
+    try {
+      const image = sharp(Buffer.from(await file.arrayBuffer()), { limitInputPixels: 20000000 })
+      const { format } = await image.metadata()
+      if (!['jpeg', 'webp', 'png'].includes(format)) throw Error()
+      bytes = await image.rotate().resize(640, 640, { fit: 'cover' }).webp({ quality: 86 }).toBuffer()
+    } catch {
+      reject('Choose a valid JPG, PNG or WebP photo up to 20 megapixels.')
+    }
+  }
+  const p = await db.transaction(async (tx) => {
+    if (bytes) {
+      const [photo] = await tx.insert(s.productPhotos).values({}).returning()
+      values.photo = photo.id
+    } else if (values.photo != null && values.photo >= 16) {
+      const [found] = await tx.select().from(s.productPhotos).where(eq(s.productPhotos.id, values.photo))
+      if (!found) reject('Unknown photo.')
+    }
+    const [row] = id
+      ? await tx.update(s.products).set(values).where(eq(s.products.id, id)).returning()
+      : await tx.insert(s.products).values(values).returning()
+    if (!row) reject('Unknown product.', 404)
+    if (bytes) {
+      const { storeImage } = await import('./storage')
+      await storeImage(values.photo + '.webp', bytes)
+    }
+    return row
+  })
+  return c.json(p, id ? 200 : 201)
+}
+api.post('/products', saveProduct)
+api.patch('/products/:id', saveProduct)
 const path = '/restaurants/:restaurant'
 api.get(path + '/workspace', async (c) => {
   const { user, id, shop } = await access(c)
@@ -737,9 +775,9 @@ api.get('/public/restaurants/:id', async (c) => {
 api.post('/public/restaurants/:id/orders', async (c) => {
   const id = anyId.parse(c.req.param('id'))
   const device = visitor(c)
-  throttle('guest:' + device, 20)
+  await throttle('guest:' + device, 20)
   const body = orderInput.parse(await c.req.json())
-  throttle('order:' + id + digest(body.phone), 20)
+  await throttle('order:' + id + digest(body.phone), 20)
   return c.json({ id: await placeOrder(id, body, device, 'Guest') }, 201)
 })
 export default api

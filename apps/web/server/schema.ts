@@ -32,7 +32,7 @@ export const orgs = pgTable(
       .on(t.kind)
       .where(sql`kind = 'root'`),
   ],
-)
+).enableRLS()
 const org = () =>
   uuid('org_id')
     .notNull()
@@ -48,7 +48,7 @@ export const restaurants = pgTable('restaurants', {
   rewardItems: jsonb('reward_items').$type<string[]>().notNull().default([]),
   rewardOn: boolean('reward_on').notNull().default(true),
   created: created(),
-})
+}).enableRLS()
 const shop = () =>
   uuid('restaurant_id')
     .references(() => restaurants.id)
@@ -63,14 +63,14 @@ export const users = pgTable('users', {
   role: role('role').notNull(),
   active: boolean('active').default(true).notNull(),
   created: created(),
-})
+}).enableRLS()
 export const sessions = pgTable('sessions', {
   key: text('token_hash').primaryKey(),
   userId: uuid('user_id')
     .references(() => users.id)
     .notNull(),
   expires: timestamp('expires', { withTimezone: true }).notNull(),
-})
+}).enableRLS()
 export const products = pgTable('products', {
   id: id(),
   name: text('name').notNull().unique(),
@@ -81,7 +81,7 @@ export const products = pgTable('products', {
   price: integer('suggested_price').notNull(),
   starter: boolean('starter').default(true).notNull(),
   active: boolean('active').notNull().default(true),
-})
+}).enableRLS()
 export const menu = pgTable(
   'menu_items',
   {
@@ -93,7 +93,7 @@ export const menu = pgTable(
     available: boolean('available').notNull().default(true),
   },
   (t) => [unique().on(t.restaurantId, t.productId)],
-)
+).enableRLS()
 export const combos = pgTable('combos', {
   id: id(),
   restaurantId: shop(),
@@ -102,12 +102,12 @@ export const combos = pgTable('combos', {
   description: text('description').notNull(),
   available: boolean('available').notNull().default(true),
   groups: jsonb('groups').$type<Group[]>().notNull(),
-})
+}).enableRLS()
 export const customers = pgTable(
   'customers',
   { id: id(), restaurantId: shop(), phone: text('phone').notNull(), created: created() },
   (t) => [unique().on(t.restaurantId, t.phone)],
-)
+).enableRLS()
 export const orders = pgTable(
   'orders',
   {
@@ -134,13 +134,13 @@ export const orders = pgTable(
     unique().on(t.restaurantId, t.number),
     index('guest_visits').on(t.restaurantId, t.customerId, t.completed),
   ],
-)
+).enableRLS()
 export const suppliers = pgTable('suppliers', {
   id: id(),
   restaurantId: shop(),
   name: text('name').notNull(),
   contact: text('contact').notNull(),
-})
+}).enableRLS()
 export const supplies = pgTable(
   'supplies',
   {
@@ -152,7 +152,7 @@ export const supplies = pgTable(
     stock: integer('stock').notNull().default(0),
   },
   (t) => [unique().on(t.restaurantId, t.name)],
-)
+).enableRLS()
 export const purchases = pgTable(
   'purchase_orders',
   {
@@ -169,7 +169,7 @@ export const purchases = pgTable(
     created: created(),
   },
   (t) => [unique().on(t.restaurantId, t.requestId)],
-)
+).enableRLS()
 export const ledger = pgTable('stock_movements', {
   id: id(),
   restaurantId: shop(),
@@ -179,11 +179,28 @@ export const ledger = pgTable('stock_movements', {
   change: integer('change').notNull(),
   reason: text('reason').notNull(),
   created: created(),
-})
+}).enableRLS()
 export const audit = pgTable('activity', {
   id: id(),
   restaurantId: shop(),
   by: text('actor').notNull(),
   action: text('action').notNull(),
   created: created(),
-})
+}).enableRLS()
+
+// The original sprite slots occupy 0 through 15. Uploaded photos keep their
+// number when a product changes so historical order lines can still render it.
+export const productPhotos = pgTable('product_photos', {
+  id: integer('id').primaryKey().generatedAlwaysAsIdentity({ startWith: 16 }),
+  created: created(),
+}).enableRLS()
+
+export const requestLimits = pgTable(
+  'request_limits',
+  {
+    bucket: text('bucket').primaryKey(),
+    hits: integer('hits').notNull(),
+    expires: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('limits_expiry').on(t.expires)],
+).enableRLS()

@@ -4,6 +4,10 @@ Tavlo is a multi-restaurant ordering and operations app built with Next.js, Reac
 
 [Product specification](SPEC.md) · [Desktop preview](docs/previews/landing.png) · [Mobile preview](docs/previews/mobile-landing.png) · [Photography and prompts](docs/menu-photography.md)
 
+[Logo files](docs/brand/README.md) · [Sign-in preview](docs/previews/signin.png) · [Training workspace](docs/previews/training.png)
+
+While a menu, workspace or restaurant list loads, a skeleton shows the layout with a [short contextual tip](docs/previews/loading.png). Tips change every 4.2 seconds while the tab is visible. Reduced motion keeps the screen still. Loading ends as soon as the data arrives.
+
 ## Inside the workspace
 
 The overview shows sales, open tickets, table use and the most popular dishes. Before the first payment it shows available menu items at their listed prices. **Sales report** opens the period chart and payment breakdown.
@@ -105,8 +109,31 @@ pnpm build
 pnpm test:e2e
 ```
 
-## Deployment boundaries
+## Production on Vercel
 
-Run `pnpm build` and `pnpm start` on a Node host with `DATABASE_URL` set. Preserve the request host behind a TLS reverse proxy and set `TAVLO_SECURE_COOKIES=true` for HTTPS. Use separate test and production databases. Review access controls and retention, configure database backups and replace process-local rate limits before public deployment.
+Use the repository root for the Vercel CLI link. In project settings, select Next.js, `apps/web` as the root directory, Node 24 and `syd1` (Sydney). Install from the workspace root with `cd ../.. && corepack pnpm install --frozen-lockfile` and build with `corepack pnpm build`. Functions run in the same region as the Supabase database and storage.
+
+Keep local settings in `apps/web/.env.local`. Store production values in a private `apps/web/.env.prod` with file permissions `0600`. Both files are ignored by Git and the Vercel CLI. Set these variables separately in the Vercel **Production** environment. Leave production credentials out of previews.
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL`, `TAVLO_DB_CA` | PostgreSQL transaction pooler URL and base64-encoded PEM of the database CA. The client verifies the certificate. |
+| `TAVLO_SECURE_COOKIES` | Set to `true` over HTTPS. |
+| `TAVLO_S3_ENDPOINT`, `TAVLO_S3_REGION`, `TAVLO_S3_BUCKET` | Supabase S3 endpoint, `ap-southeast-2` and the private `tavlo-products` bucket. Set the bucket before building to enable stored images. |
+| `TAVLO_S3_ACCESS_KEY_ID`, `TAVLO_S3_SECRET_ACCESS_KEY` | Server-side access to product images. |
+
+For first setup only, provide `TAVLO_ROOT_EMAIL` and a unique `TAVLO_ROOT_PASSWORD` in the private production file. Keep these off Vercel. Leave `TAVLO_SEED_DEMO` unset. Run the following from `apps/web` in a shell without environment overrides.
+
+```sh
+pnpm db:prod:migrate
+pnpm db:prod:seed
+pnpm storage:sync
+```
+
+The seed creates a root account and the global catalogue. It does not reset an existing password. Sign in and choose **Organizations → Add tenant** to create the first restaurant. Apply future migrations separately before releasing code that needs them. The server uses shared PostgreSQL rate limits and enforces roles in Hono. The application tables have row-level security enabled for direct Supabase clients.
+
+The storage sync converts and verifies the built-in photo sheets and 16 dish photos. Root administrators can attach a JPG, PNG or WebP up to 4 MB and 20 megapixels in **Global products**. The API crops each photo to a 640 × 640 WebP under a new key. Only the catalogue images are delivered publicly through `/media/products/{image}`. Vercel caches these files at the edge. Earlier images stay available to existing orders.
+
+Review access controls, retention and database backups before commercial use.
 
 The connected app requires a network connection. Staff confirm payments collected externally. Receipts are order summaries. A payment gateway, fiscal invoicing and phone ownership verification are outside this implementation. Guest order history is tied to a browser cookie. A number is used for loyalty across orders but remains unverified, so enable SMS verification before using rewards at commercial scale.

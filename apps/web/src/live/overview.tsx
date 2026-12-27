@@ -219,7 +219,7 @@ export function Dashboard({ reports = false }: { reports?: boolean }) {
         )}
       </Head>
       <div className="overview-grid">
-        <section className={'surface-v net-card ' + (reports ? 'trend-card' : '')}>
+        <section className={'surface-v net-card ' + (reports ? 'trend-card' : 'horizon')}>
           <div className="sales-top">
             <div className="sales-copy">
               <h2>Net sales</h2>
@@ -236,13 +236,6 @@ export function Dashboard({ reports = false }: { reports?: boolean }) {
                 </button>
               )}
             </div>
-            {!reports && (
-              <div className="sales-art" aria-hidden>
-                {[3, 4, 2].map((i) => (
-                  <DishPhoto key={i} photo={i} />
-                ))}
-              </div>
-            )}
           </div>
           {reports && <SalesTrend range={range} paid={paid} />}
           <div className="measure-row">

@@ -138,9 +138,6 @@ function Occupancy() {
                 }
                 strokeWidth={gap * 0.71}
                 strokeLinejoin="round"
-                style={
-                  lit ? { color: 'hsl(' + (16 + 2 * i) + ' 100% ' + (68 + i * 1.8) + '%)' } : undefined
-                }
               />
             )
           })}
@@ -264,8 +261,8 @@ function Chart({ orders, prev, range }: { orders: Ticket[]; prev: Ticket[]; rang
         >
           <defs>
             <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
-              <stop stopColor="var(--orange)" stopOpacity=".44" />
-              <stop offset="1" stopColor="#ff652e" stopOpacity=".01" />
+              <stop stopColor="var(--flare)" stopOpacity=".44" />
+              <stop offset="1" stopColor="var(--flare)" stopOpacity=".01" />
             </linearGradient>
           </defs>
           <path fill="url(#area)" d={path + ' L600 220 L0 220 Z'} />
@@ -281,7 +278,7 @@ function Chart({ orders, prev, range }: { orders: Ticket[]; prev: Ticket[]; rang
           <path
             fill="none"
             className="chart-line"
-            stroke="var(--orange)"
+            stroke="var(--flare)"
             strokeWidth="3"
             strokeLinecap="round"
             vectorEffect="non-scaling-stroke"

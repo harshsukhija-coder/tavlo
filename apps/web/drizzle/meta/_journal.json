@@ -15,6 +15,13 @@
       "when": 1798353276256,
       "tag": "0001_starter_catalogue",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798355190482,
+      "tag": "0002_production_storage",
+      "breakpoints": true
     }
   ]
 }

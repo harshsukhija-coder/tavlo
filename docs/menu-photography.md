@@ -27,5 +27,5 @@ Create one extraordinary authentic editorial color photograph for an Indian rest
 
 The landing backdrop in `apps/web/public/orbit.jpg` is a new illustration generated with the built-in image tool using the supplied landing screenshot for composition. A serving cloche, whisk, cup and fork float around the edges of an indigo sky with a violet horizon and a perspective grid. The live heading, links and animated particles render independently.
 
-The sign-in backdrop in `apps/web/public/paneer.jpg` is an original generated overhead photograph of paneer tikka, peppers, onions and mint chutney on charcoal ceramics. Overview decoration uses the fixed vegetarian sprite positions for garlic naan, lime mojito and paneer tikka.
+Sign-in, Overview and the table scanner also use the culinary sky. The original generated paneer photograph remains in `apps/web/public/paneer.jpg`. The [Tavlo logo](brand/README.md) is a separate vector drawing.
 

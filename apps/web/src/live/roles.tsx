@@ -40,7 +40,14 @@ export function RoleGuide() {
       ))
   return (
     <>
-      <Head title="Roles & privileges" subtitle={'Access at ' + data.restaurant.name}>
+      <Head
+        title={
+          <>
+            Roles &amp; <em>privileges</em>
+          </>
+        }
+        subtitle={'Access at ' + data.restaurant.name}
+      >
         <Button onClick={() => go('staff')}>
           <Users />
           Manage team

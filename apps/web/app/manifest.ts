@@ -7,6 +7,10 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: '/',
     theme_color: '#060713',
     background_color: '#060713',
-    icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' }],
+    icons: [
+      { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' },
+      { src: '/tavlo-192.png', sizes: '192x192', type: 'image/png' },
+      { src: '/tavlo-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
   }
 }

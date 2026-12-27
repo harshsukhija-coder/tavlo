@@ -1,74 +1,16 @@
-/* Grain Glass material and lighting */
+/* Training shares the site palette, including offline mode. */
 .app {
-  --base: #100f14;
-  --side: linear-gradient(165deg, #231f27aa, #100f14b5);
-  --header: #18141b40;
-  --surface: rgba(255, 255, 255, 0.064);
-  --pop: #211c26;
-  --solid: #211f26;
-  --line: #ffffff20;
-  --line2: #ffffff16;
-  --text: #fffaf8;
-  --sub: #e4dce0;
-  --muted: #c1b9c2;
-  --faint: #afa6b1;
-  --compare: #d0bec5a1;
-  --orange: #ffa478;
-  --cta: #ff9962;
-  --green: #86e8c0;
-  --red: #ff9aac;
-  --active: #ff905c23;
-  --shadow: inset 0 1px 0 #ffffff0a, 0 12px 36px #0d08141c;
-  --edge: #ffffff4a;
-  --gleam: #ffffff0c;
-  --neutral: #ffffff13;
-  --floor-shadow: #ff945219;
-  --sheet: #1a161fdb;
-}
-.app.light {
-  --base: #f3efe9;
-  --side: #faf8f16b;
-  --header: #faf8f14d;
-  --surface: #ffffff80;
-  --solid: #fffaf6;
-  --pop: #fffcfa;
-  --line: #61341e1f;
-  --line2: #56281315;
-  --edge: #fffffffa;
-  --gleam: #ffffff66;
-  --neutral: #61452c15;
-  --text: #211e1d;
-  --sub: #403836;
-  --muted: #716561;
-  --compare: #957174aa;
-  --faint: #70635e;
-  --orange: #af4219;
-  --cta: #ff9b68;
-  --green: #11674c;
-  --red: #ae1c38;
-  --active: #ff8c502d;
-  --shadow: inset 0 1px 0 #fff8, 0 12px 36px #6033250a;
-  --sheet: #fffbf2e3;
-  --floor-shadow: #ff813d1c;
+  --edge: var(--rule);
+  --gleam: var(--violet-tint);
+  --neutral: var(--violet-tint);
+  --floor-shadow: #8356ea23;
+  --sheet: var(--nav);
 }
 .app:before {
-  background:
-    radial-gradient(ellipse 27% 57% at 101% 45%, #ffad6c77, transparent 66%),
-    radial-gradient(ellipse 39% 32% at 91% 34%, #da6b97a3, transparent 88%),
-    radial-gradient(ellipse 47% 49% at 77% 38%, #7a387a9e, transparent 75%),
-    radial-gradient(ellipse 38% 34% at 33% -5%, #ca785e47, transparent 78%),
-    radial-gradient(ellipse 34% 31% at 20% 85%, #91475838, transparent 85%),
-    radial-gradient(ellipse 36% 48% at 100% 97%, #ab48132b, transparent 75%);
-}
-.app.light:before {
-  opacity: 0.46;
-  background:
-    radial-gradient(ellipse 45% 48% at 0% 100%, #ffd08a9e, transparent 90%),
-    radial-gradient(ellipse 52% 64% at 100% 33%, #ffa76e 3%, #f1a39892 45%, transparent 80%),
-    radial-gradient(ellipse 46% 50% at 12% 15%, #ffc297c7, transparent 76%);
+  background: var(--sky);
 }
 .app:after {
-  opacity: 0.062;
+  opacity: 0.026;
 }
 .shell {
   --bar: 80px;
@@ -84,7 +26,8 @@ h3,
   letter-spacing: -0.045em;
 }
 h1 {
-  font-size: clamp(30px, 2.5vw, 42px);
+  font: 465 clamp(32px, 3.4vw, 56px)/1.08 var(--display);
+  letter-spacing: -0.054em;
 }
 h2 {
   font-size: clamp(17px, 1.36vw, 22px);
@@ -160,15 +103,15 @@ aside {
 }
 .nav-section button[aria-current='page'] {
   color: var(--text);
-  background: linear-gradient(110deg, #ffb49930, #ffffff0f);
+  background: linear-gradient(110deg, var(--violet-tint), #ffffff0f);
   box-shadow:
     inset 0 1px 1px var(--edge),
     inset 0 0 0 1px var(--line);
   font-weight: 550;
 }
 .nav-section button[aria-current='page'] svg {
-  color: var(--orange);
-  fill: #ff965223;
+  color: var(--flare);
+  fill: var(--violet-tint);
 }
 .nav-section p {
   font-size: 10px;
@@ -186,9 +129,6 @@ aside {
   font-size: 28px;
   gap: 8px;
 }
-.logo svg {
-  filter: drop-shadow(0 5px 8px #ff7a2526);
-}
 .profile {
   border-color: var(--line2);
 }
@@ -205,12 +145,12 @@ aside {
     0 4px 16px #0001;
 }
 .avatar {
-  background: linear-gradient(140deg, #ffd0a1, #f09b7f 60%, #cc8296);
-  color: #4a291d;
+  background: linear-gradient(125deg, #efd7ff, #b59aff 85%);
+  color: #2c1849;
   font-size: 13px;
 }
 .shop {
-  background: linear-gradient(145deg, #ffbc8326, #ff966310);
+  background: var(--violet-tint);
 }
 .restaurant-switch {
   display: flex;
@@ -281,7 +221,7 @@ textarea,
 .alert-dot {
   top: 8px;
   right: 10px;
-  background: var(--cta);
+  background: var(--flare);
   box-shadow: none;
 }
 .btn {
@@ -290,15 +230,9 @@ textarea,
   padding: 0 18px;
   font-weight: 500;
 }
-.btn.primary,
 .dock .create {
-  color: #25140b;
-  background: linear-gradient(138deg, #ffbc8b, #ff9b64 58%, #ff9163);
-  border-color: #ffffff47;
-  box-shadow:
-    inset 0 1px 0 #ffffff57,
-    0 6px 18px #ee76312a;
-  font-weight: 600;
+  color: var(--void);
+  background: var(--ink);
 }
 .tabs button {
   font-weight: 450;
@@ -320,7 +254,7 @@ textarea,
   width: 16px;
 }
 .panel-head .link:hover {
-  color: var(--orange);
+  color: var(--flare);
 }
 .heading {
   margin-bottom: 24px;
@@ -424,7 +358,7 @@ main {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: var(--orange);
+  background: var(--flare);
   border: none;
 }
 .legend span + span:before {
@@ -448,16 +382,16 @@ main {
   top: calc(100% + 12px);
 }
 .chart-line {
-  filter: drop-shadow(0 0 6px #ff803666);
+  filter: drop-shadow(0 0 6px #a681ff66);
 }
 .marker {
-  border-color: #ffc29d96;
+  border-color: #c09dff96;
 }
 .marker i {
-  background: var(--cta);
+  background: var(--flare);
   box-shadow:
-    0 0 0 6px #ff995026,
-    0 0 16px #ffd1bd94;
+    0 0 0 6px #b794ff26,
+    0 0 16px #c3afff94;
 }
 .chart-meta,
 .floor-bottom {
@@ -495,7 +429,7 @@ main {
   font-size: 22px;
   line-height: 1.2;
   letter-spacing: -0.035em;
-  font-family: 'Sora Variable', sans-serif;
+  font-family: var(--face);
 }
 .floor {
   background: linear-gradient(123deg, #ffffff16, transparent 60%, #ffcca919), var(--surface);
@@ -522,6 +456,7 @@ main {
   color: var(--neutral);
 }
 .gauge-fill {
+  color: var(--flare);
   filter: drop-shadow(0 5px 10px var(--floor-shadow));
 }
 .floor-value {
@@ -534,12 +469,12 @@ main {
   gap: 4px;
 }
 .floor-value svg {
-  color: var(--orange);
+  color: var(--flare);
   width: 26px;
   height: 26px;
 }
 .floor-value strong {
-  font: 500 clamp(35px, 3.1vw, 55px)/1.2 'Sora Variable';
+  font: 500 clamp(35px, 3.1vw, 55px)/1.2 var(--face);
   letter-spacing: -0.065em;
 }
 .floor-value strong span {
@@ -552,7 +487,7 @@ main {
   font-size: 13px;
 }
 .floor-bottom span i {
-  background: var(--cta);
+  background: var(--flare);
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -561,7 +496,7 @@ main {
   background: var(--green);
 }
 .floor-bottom > div:nth-child(3) i {
-  background: #cfa9ff;
+  background: var(--sun);
 }
 .recent-panel {
   grid-area: 2/1;
@@ -797,8 +732,9 @@ main {
     font-size: 0;
     gap: 0;
   }
-  .mobile-brand svg {
-    width: 34px;
+  .mobile-brand .tavlo-symbol {
+    width: 31px;
+    height: 31px;
   }
   .mobile-open aside {
     background: linear-gradient(180deg, var(--gleam), transparent), var(--sheet);
@@ -821,13 +757,6 @@ main {
 }
 
 @media (max-width: 820px) {
-  .app:before {
-    background:
-      radial-gradient(ellipse 62% 40% at 108% 59%, #f598678c, transparent 78%),
-      radial-gradient(ellipse 80% 50% at 100% 35%, #ad5388ac, transparent 79%),
-      radial-gradient(ellipse 74% 34% at -5% 5%, #ad6e6038, transparent 86%),
-      radial-gradient(ellipse 58% 44% at 0% 100%, #602f6b5e, transparent 75%);
-  }
   .shell {
     --pad: 18px;
     --bar: 72px;
@@ -984,10 +913,10 @@ main {
     position: relative;
   }
   .dock button[aria-current='page']:not(.create) {
-    color: var(--orange);
+    color: var(--flare);
   }
   .dock button[aria-current='page'] svg {
-    fill: #ff99632f;
+    fill: var(--violet-tint);
     stroke-width: 2.15;
   }
   .dock .create {
@@ -1075,8 +1004,8 @@ main {
     gap: 10px;
     width: min(calc(100% - 36px), 434px);
     height: 54px;
-    background: linear-gradient(140deg, #ffb485, #ff9260);
-    color: #201510;
+    background: var(--ink);
+    color: var(--void);
     box-shadow: 0 12px 44px #10051651;
     border: 1px solid #ffffff9c;
   }
@@ -1148,9 +1077,6 @@ main {
     border: 1px solid var(--line);
     box-shadow: var(--shadow);
   }
-  .mobile-brand svg {
-    width: 25px;
-  }
   .restaurant-switch {
     gap: 2px;
     flex-direction: column;
@@ -1219,7 +1145,7 @@ main {
     height: 16px;
   }
   h1 {
-    font-size: 27px;
+    font-size: clamp(27px, 8vw, 34px);
     letter-spacing: -0.05em;
   }
   h2 {
@@ -1727,21 +1653,17 @@ main {
 .app .food,
 .app .popup,
 .app dialog {
-  background: linear-gradient(128deg, var(--gleam), transparent 62%), var(--surface);
+  background: var(--panel);
   border-color: var(--line);
-  border-top-color: color-mix(in srgb, var(--edge) 64%, transparent);
 }
 .app .popup,
 .app dialog {
   background-color: var(--pop);
 }
-.app .floor {
-  background: linear-gradient(128deg, #ffa37814, transparent 78%), var(--surface);
-}
 .app .nav-section button[aria-current='page'] {
-  color: var(--orange);
-  background: linear-gradient(110deg, #ffa7722b, #ffa7720e);
-  box-shadow: inset 0 0 0 1px #ffa37254;
+  color: var(--flare);
+  background: var(--active);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .app .nav-section button:not([aria-current]):hover {
   background: var(--neutral);
@@ -1861,7 +1783,7 @@ main {
     background: var(--neutral);
   }
   .app .selectbox option:checked {
-    color: var(--orange);
+    color: var(--flare);
     background: var(--active);
   }
 }

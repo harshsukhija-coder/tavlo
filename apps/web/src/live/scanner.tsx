@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ImagePlus, ScanLine } from 'lucide-react'
-import { DishPhoto, Sheet } from './shared'
+import { Sheet } from './shared'
 import type { Restaurant } from './types'
 
 // Only accept a known table and rebuild a local path. A scanned URL is never followed directly.
@@ -137,10 +137,12 @@ export function ScanTable({ restaurants }: { restaurants: Restaurant[] }) {
   const [open, set] = useState(false)
   return (
     <>
-      <section className="scan-banner">
+      <section className="scan-banner horizon">
         <div>
           <span className="kicker">Dine in</span>
-          <h1>At your table?</h1>
+          <h1>
+            At your <em>table?</em>
+          </h1>
           <p>Scan the QR code to open your menu and order without signing in.</p>
           <button onClick={() => set(true)}>
             <ScanLine size={20} />
@@ -148,8 +150,6 @@ export function ScanTable({ restaurants }: { restaurants: Restaurant[] }) {
             <ArrowRight size={17} />
           </button>
         </div>
-        <DishPhoto photo={10} />
-        <DishPhoto photo={2} />
       </section>
       {open && <Camera restaurants={restaurants} close={() => set(false)} />}
     </>

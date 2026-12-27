@@ -1,0 +1,12 @@
+.env*
+**/.env*
+**/node_modules
+**/.next
+**/.turbo
+**/*.tsbuildinfo
+**/test-results
+**/playwright-report
+.pnpm-store
+docs
+.git
+.DS_Store

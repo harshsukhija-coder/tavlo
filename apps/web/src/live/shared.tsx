@@ -1,4 +1,6 @@
 'use client'
+import { LoadingScreen } from '../loading'
+import { Brand } from '../brand'
 import { getImageProps } from 'next/image'
 import { useState, type ReactNode, type InputHTMLAttributes, type FormEvent } from 'react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
@@ -32,8 +34,8 @@ export async function request<T = unknown>(
   const res = await fetch('/api' + path, {
     method,
     signal,
-    headers: { 'Content-Type': 'application/json' },
-    body: body ? JSON.stringify(body) : undefined,
+    headers: body instanceof FormData ? undefined : { 'Content-Type': 'application/json' },
+    body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
     cache: 'no-store',
   })
   const data = await res.json().catch(() => ({ error: 'Unable to load the restaurant. Please retry.' }))
@@ -46,26 +48,25 @@ export async function request<T = unknown>(
 export function Mark() {
   return (
     <a href="/" className="wordmark" aria-label="Tavlo home">
-      <svg width="37" height="37" viewBox="0 0 40 40" fill="currentColor">
-        <path d="M1 7c0-1 .8-2 2-2h34c1.2 0 2 1 2 2a9 9 0 0 1-9 9H10a9 9 0 0 1-9-9Z" />
-        <path d="M11 19h18l-4.5 13c-1 3-4 5-8 5h-4a2 2 0 0 1-2-2l3.5-10z" />
-      </svg>
-      Tavlo
+      <Brand />
     </a>
   )
 }
 const sprite = getImageProps({ src: '/dishes.png', width: 640, height: 640, alt: '' }).props
-const foodBackground = sprite.srcSet
-  ? 'image-set(' +
-    sprite.srcSet
-      .split(', ')
-      .map((pair) => {
-        const [src, scale] = pair.split(' ')
-        return 'url("' + src + '") ' + scale
-      })
-      .join(', ') +
-    ')'
-  : 'url(' + sprite.src + ')'
+const foodBackground =
+  process.env.NEXT_PUBLIC_TAVLO_MEDIA === 'storage'
+    ? 'url(/media/products/dishes.webp)'
+    : sprite.srcSet
+      ? 'image-set(' +
+        sprite.srcSet
+          .split(', ')
+          .map((pair) => {
+            const [src, scale] = pair.split(' ')
+            return 'url("' + src + '") ' + scale
+          })
+          .join(', ') +
+        ')'
+      : 'url(' + sprite.src + ')'
 const artwork = [
   [/Coca-Cola|Coke/i, CupSoda, '#ed5248'],
   [/Pepsi/i, CupSoda, '#478cff'],
@@ -90,6 +91,16 @@ export function DishPhoto({
   name?: string
   category?: string
 }) {
+  if (photo != null && photo >= 16) {
+    return (
+      <span
+        className="plate"
+        role="img"
+        aria-label={name ?? 'Dish'}
+        style={{ backgroundImage: 'url(/media/products/' + photo + '.webp)', backgroundSize: 'cover' }}
+      />
+    )
+  }
   if (photo == null) {
     const match = artwork.find(([pattern]) => pattern.test((name || '') + ' ' + (category || '')))
     const Icon = match?.[1] ?? Utensils
@@ -237,18 +248,21 @@ export function Save({
     </form>
   )
 }
-export function Loading({ error }: { error?: string }) {
+export function Loading({
+  error,
+  scene,
+}: {
+  error?: string
+  scene?: 'workspace' | 'menu' | 'directory' | 'home'
+}) {
+  if (!error) return <LoadingScreen scene={scene} />
   return (
     <div className="load-v">
       <Mark />
-      {error ? (
-        <>
-          <p className="problem">{error}</p>
-          <Button onClick={() => location.reload()}>Try again</Button>
-        </>
-      ) : (
-        <LoaderCircle className="animate-spin" />
-      )}
+      <p role="alert" className="problem">
+        {error}
+      </p>
+      <Button onClick={() => location.reload()}>Try again</Button>
     </div>
   )
 }
@@ -269,7 +283,7 @@ export function Head({
   subtitle,
   children,
 }: {
-  title: string
+  title: ReactNode
   subtitle?: string
   children?: ReactNode
 }) {

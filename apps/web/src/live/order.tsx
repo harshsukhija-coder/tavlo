@@ -28,7 +28,7 @@ export function Directory() {
       .catch((e) => fail(e.message))
   }, [])
   const matches = items?.filter((i) => (i.name + ' ' + i.city).toLowerCase().includes(q.toLowerCase()))
-  if (!items || !matches) return <Loading error={error} />
+  if (!items || !matches) return <Loading scene="directory" error={error} />
   return (
     <div className="diner-v">
       <div className="diner-head">
@@ -57,7 +57,16 @@ export function Directory() {
             </a>
           ))}
         </div>
-        {!matches.length && <Empty>No restaurants match your search.</Empty>}
+        {!items.length ? (
+          <Empty>
+            No restaurants have joined yet.{' '}
+            <a className="text-link" href="/signup">
+              Create a restaurant <ArrowRight size={16} />
+            </a>
+          </Empty>
+        ) : (
+          !matches.length && <Empty>No restaurants match your search.</Empty>
+        )}
       </div>
     </div>
   )

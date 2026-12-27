@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 @theme inline {
   --color-primary: var(--primary);
-  --color-primary-foreground: #fff;
+  --color-primary-foreground: var(--void);
   --color-background: #fff;
   --color-foreground: #201f1a;
   --color-border: #dedbd3;
@@ -10,24 +10,48 @@
   --color-destructive: #b62623;
   --color-accent: #f4f1e9;
   --color-secondary: #f3f0ea;
-  --color-ring: #ff793e;
+  --color-ring: var(--flare);
   --color-muted: #f1eee7;
   --color-card: #fff;
   --color-popover: #fff;
 }
 :root {
-  --primary: #22231f;
-  --tangerine: #f65d25;
-  --ink: #1d1e19;
-  --subtle: #696960;
-  --paper: #faf8f2;
-  --hair: #e7e4dc;
   --face: 'DM Sans Variable', sans-serif;
+  --display: 'Fraunces Variable', Georgia, serif;
+  --ink: #faf9ff;
+  --fog: #c6c3d9;
+  --rule: #ccc4ff30;
+  --film: #ffffff09;
+  --void: #060713;
+  --flare: #bda4ff;
+  --nav: #101125f5;
+  --sun: #ffb07b;
+  --primary: var(--ink);
+  --panel: linear-gradient(120deg, #9273ef0c, transparent), var(--film);
+  --panel-radius: 26px;
+  --violet-tint: #9b72ed18;
+  --peach-tint: #ff945b1a;
+  --sky:
+    radial-gradient(ellipse 60% 42% at 88% 20%, #493c8528, transparent),
+    radial-gradient(ellipse 48% 58% at 20% 100%, #43298616, transparent), var(--void);
+}
+:root.pearl {
+  --ink: #211c36;
+  --fog: #5b536b;
+  --rule: #3d296828;
+  --film: #ffffff75;
+  --void: #faf7f4;
+  --flare: #653caa;
+  --nav: #fffbfffa;
+  --sun: #aa410f;
+  --sky:
+    radial-gradient(ellipse 65% 68% at 85% 0%, #eae0ff, transparent),
+    radial-gradient(ellipse 50% 60% at 10% 100%, #ffebe3, transparent), var(--void);
 }
 body {
   font-family: var(--face);
   color: var(--ink);
-  background: var(--paper);
+  background: var(--void);
   -webkit-font-smoothing: antialiased;
 }
 button,
@@ -55,16 +79,23 @@ button:disabled {
 }
 .wordmark {
   display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font: bold 33px/1 var(--face);
-  font-weight: 830;
-  letter-spacing: -0.066em;
+  font-size: 32px;
   color: var(--ink);
 }
-.wordmark svg {
-  color: var(--tangerine);
-  transform: rotate(-5deg);
+.tavlo-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.19em;
+  font: 610 1em/1 var(--display);
+  letter-spacing: -0.06em;
+}
+.tavlo-symbol {
+  width: 1.28em;
+  height: 1.28em;
+  flex: none;
+}
+.pearl .tavlo-symbol {
+  filter: brightness(0.69) saturate(1.6);
 }
 .plate {
   width: 56px;
@@ -80,35 +111,14 @@ button:disabled {
 
 /* The restaurant at night */
 .lobby {
-  --ink: #faf9ff;
-  --fog: #c6c3d9;
-  --rule: #ccc4ff30;
-  --film: #ffffff09;
-  --void: #060713;
-  --flare: #bda4ff;
-  --nav: #101125f5;
   --edge: var(--rule);
   --tone: var(--film);
-  --sun: #ffb07b;
   background: radial-gradient(ellipse 60% 23% at 85% 64%, #493c851e, transparent), var(--void);
   color: var(--ink);
   overflow: clip;
   padding: clamp(9px, 1.3vw, 24px);
   font-family: var(--face);
   letter-spacing: -0.016em;
-}
-.pearl .lobby {
-  --ink: #211c36;
-  --fog: #5b536b;
-  --rule: #3d296828;
-  --film: #ffffff75;
-  --void: #faf7f4;
-  --flare: #653caa;
-  --nav: #fffbfffa;
-  --sun: #aa410f;
-}
-.lobby .wordmark svg {
-  color: var(--sun);
 }
 .stage-v {
   position: relative;
@@ -180,9 +190,6 @@ button:disabled {
 }
 .mast .wordmark {
   font-size: 29px;
-}
-.mast .wordmark svg {
-  width: 32px;
 }
 .mast-links {
   gap: clamp(22px, 3vw, 60px);
@@ -271,7 +278,7 @@ button:disabled {
   color: var(--sun);
 }
 .lobby :is(h1, h2) {
-  font-family: 'Fraunces Variable', Georgia, serif;
+  font-family: var(--display);
   font-size: clamp(59px, 6.15vw, 118px);
   font-weight: 465;
   letter-spacing: -0.054em;
@@ -387,8 +394,8 @@ button:disabled {
 .how-v,
 .live-ticket {
   border: 1px solid var(--rule);
-  border-radius: 26px;
-  background: linear-gradient(120deg, #9273ef0c, transparent), var(--film);
+  border-radius: var(--panel-radius);
+  background: var(--panel);
   padding: clamp(20px, 2.5vw, 42px);
 }
 .benefit-grid a {
@@ -415,11 +422,11 @@ button:disabled {
   width: 50px;
   height: 50px;
   border-radius: 17px;
-  background: #9b72ed18;
+  background: var(--violet-tint);
 }
 .benefit-grid a:nth-child(even) span {
   color: var(--sun);
-  background: #ff945b1a;
+  background: var(--peach-tint);
 }
 .benefit-grid h3 {
   font-weight: 580;
@@ -671,9 +678,6 @@ button:disabled {
   .mast .wordmark {
     font-size: 24px;
     gap: 4px;
-  }
-  .mast .wordmark svg {
-    width: 25px;
   }
   .lobby .mast-actions [data-slot='button'] {
     display: none;

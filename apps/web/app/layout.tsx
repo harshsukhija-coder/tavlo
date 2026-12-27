@@ -1,11 +1,10 @@
-import '@fontsource-variable/inter/index.css'
-import '@fontsource-variable/sora/index.css'
 import '@fontsource-variable/dm-sans/index.css'
 import '@fontsource-variable/fraunces/index.css'
 import '@fontsource-variable/fraunces/wght-italic.css'
 import './site.css'
 import './workspace.css'
 import './dining.css'
+import './loading.css'
 import type { Metadata } from 'next'
 export const metadata: Metadata = {
   title: 'Tavlo · Restaurant OS',

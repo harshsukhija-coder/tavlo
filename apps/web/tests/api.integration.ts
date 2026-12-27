@@ -69,6 +69,53 @@ test('PostgreSQL restaurant lifecycle', async (t) => {
     active: true,
   })
   const { productLibrary } = await import('../server/catalogue')
+  await t.test('catalogue uploads validate the file and save only a resized WebP', async (t) => {
+    const { S3Client, PutObjectCommand } = await import('@aws-sdk/client-s3')
+    const { default: sharp } = await import('sharp')
+    const { productImageName } = await import('../server/storage')
+    assert.equal(productImageName('../other.webp'), false)
+    const path = '/products/' + product.id
+    await root(path, { ...product, photo: 2147483647 }, 'PATCH', 400)
+    const config = {
+      TAVLO_S3_BUCKET: 'test',
+      TAVLO_S3_ENDPOINT: 'http://127.0.0.1',
+      TAVLO_S3_REGION: 'test',
+      TAVLO_S3_ACCESS_KEY_ID: 'test',
+      TAVLO_S3_SECRET_ACCESS_KEY: 'test',
+    }
+    for (const [key, value] of Object.entries(config)) {
+      const original = process.env[key]
+      t.after(() => {
+        if (original === undefined) delete process.env[key]
+        else process.env[key] = original
+      })
+      process.env[key] = value
+    }
+    let saved: InstanceType<typeof PutObjectCommand>['input'] | undefined
+    t.mock.method(S3Client.prototype, 'send', async (cmd: InstanceType<typeof PutObjectCommand>) => {
+      assert.equal(cmd.constructor.name, 'PutObjectCommand')
+      saved = cmd.input
+      return {}
+    })
+    const upload = (image: Uint8Array<ArrayBuffer>) => {
+      const body = new FormData()
+      body.set('fields', JSON.stringify(product))
+      body.set('image', new Blob([image]), 'dish.png')
+      return api.request('/api' + path, { method: 'PATCH', headers: { cookie: 'tavlo=' + token }, body })
+    }
+    assert.equal((await upload(new Uint8Array([1, 2]))).status, 400)
+    const bytes = await sharp({ create: { width: 32, height: 16, channels: 3, background: '#34345d' } })
+      .png()
+      .toBuffer()
+    const res = await upload(new Uint8Array(bytes))
+    assert.equal(res.status, 200)
+    const updated = (await res.json()) as Product
+    assert.ok(updated.photo !== null && updated.photo >= 16)
+    assert.equal(saved?.Key, 'catalogue/v1/' + updated.photo + '.webp')
+    const metadata = await sharp(saved?.Body as Buffer).metadata()
+    assert.deepEqual([metadata.format, metadata.width, metadata.height], ['webp', 640, 640])
+    await root(path, product, 'PATCH')
+  })
   const globalEntries = productLibrary().filter((p) => !p.starter)
   assert.equal(new Set(globalEntries.map((p) => p.name)).size, globalEntries.length)
   await db.insert(products).values(globalEntries).onConflictDoNothing()

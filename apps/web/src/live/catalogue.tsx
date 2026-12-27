@@ -1,3 +1,4 @@
+import { SkeletonRows } from '../loading'
 import { Choice } from './choice'
 import { useState, useEffect, useMemo } from 'react'
 import {
@@ -177,7 +178,17 @@ export function MenuPage({ global = false }: { global?: boolean }) {
   return (
     <>
       <Head
-        title={global ? 'Global products' : 'Restaurant menu'}
+        title={
+          global ? (
+            <>
+              Global <em>products</em>
+            </>
+          ) : (
+            <>
+              Restaurant <em>menu</em>
+            </>
+          )
+        }
         subtitle={
           global
             ? 'Shared dishes and suggested prices. Each restaurant sets its own menu.'
@@ -321,73 +332,77 @@ export function MenuPage({ global = false }: { global?: boolean }) {
         ) : (
           <>
             <div className="rows-v" aria-busy={busy}>
-              {rows.map((m) => {
-                const own = owned.get(m.id)
-                return (
-                  <div key={m.id} className="row-v menu-row">
-                    <div className="product-art">
-                      {global && m.active && !own && (
-                        <input
-                          type="checkbox"
-                          aria-label={'Select ' + m.name}
-                          checked={chosen.has(m.id)}
-                          onChange={(e) => toggle([m], e.target.checked)}
-                        />
-                      )}
-                      <DishPhoto photo={m.photo} name={m.name} category={m.category} />
-                    </div>
-                    <div className="grow">
-                      <strong>{m.name}</strong>
-                      <small>
-                        {m.category} · {m.diet} {m.active ? '' : '· Disabled globally'}
-                      </small>
-                    </div>
-                    <b>{money(m.price)}</b>
-                    <div className="menu-actions">
-                      {global ? (
-                        <>
-                          <Button variant="outline" disabled={!m.active} onClick={() => pick(m)}>
-                            {own ? (
-                              <>
-                                <Check />
-                                On menu
-                              </>
-                            ) : (
-                              'Add to menu'
-                            )}
-                          </Button>
-                          {profile.user.root && (
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              aria-label={'Edit product ' + m.name}
-                              onClick={() => edit(m)}
-                            >
-                              <Pencil />
-                            </Button>
-                          )}
-                        </>
-                      ) : (
-                        <>
-                          <Switch
-                            aria-label={'Available ' + m.name}
-                            disabled={!m.active}
-                            checked={own?.available ?? false}
-                            onCheckedChange={(available) =>
-                              write('/menu', { productId: m.id, price: m.price, available }, 'PUT').catch(
-                                (e) => toast(e.message),
-                              )
-                            }
+              {busy ? (
+                <SkeletonRows count={Math.min(size, 10)} />
+              ) : (
+                rows.map((m) => {
+                  const own = owned.get(m.id)
+                  return (
+                    <div key={m.id} className="row-v menu-row">
+                      <div className="product-art">
+                        {global && m.active && !own && (
+                          <input
+                            type="checkbox"
+                            aria-label={'Select ' + m.name}
+                            checked={chosen.has(m.id)}
+                            onChange={(e) => toggle([m], e.target.checked)}
                           />
-                          <Button variant="outline" onClick={() => pick(m)} aria-label={'Edit ' + m.name}>
-                            <Pencil size={15} /> <span>Edit</span>
-                          </Button>
-                        </>
-                      )}
+                        )}
+                        <DishPhoto photo={m.photo} name={m.name} category={m.category} />
+                      </div>
+                      <div className="grow">
+                        <strong>{m.name}</strong>
+                        <small>
+                          {m.category} · {m.diet} {m.active ? '' : '· Disabled globally'}
+                        </small>
+                      </div>
+                      <b>{money(m.price)}</b>
+                      <div className="menu-actions">
+                        {global ? (
+                          <>
+                            <Button variant="outline" disabled={!m.active} onClick={() => pick(m)}>
+                              {own ? (
+                                <>
+                                  <Check />
+                                  On menu
+                                </>
+                              ) : (
+                                'Add to menu'
+                              )}
+                            </Button>
+                            {profile.user.root && (
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                aria-label={'Edit product ' + m.name}
+                                onClick={() => edit(m)}
+                              >
+                                <Pencil />
+                              </Button>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <Switch
+                              aria-label={'Available ' + m.name}
+                              disabled={!m.active}
+                              checked={own?.available ?? false}
+                              onCheckedChange={(available) =>
+                                write('/menu', { productId: m.id, price: m.price, available }, 'PUT').catch(
+                                  (e) => toast(e.message),
+                                )
+                              }
+                            />
+                            <Button variant="outline" onClick={() => pick(m)} aria-label={'Edit ' + m.name}>
+                              <Pencil size={15} /> <span>Edit</span>
+                            </Button>
+                          </>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                )
-              })}
+                  )
+                })
+              )}
               {!busy && !rows.length && (
                 <Empty>
                   No matching products.{' '}
@@ -496,18 +511,27 @@ export function MenuPage({ global = false }: { global?: boolean }) {
         <Sheet title={product ? 'Edit global product' : 'New global product'} close={() => edit(undefined)}>
           <Save
             save={async (f) => {
+              const fields = {
+                name: str(f, 'name'),
+                category: str(f, 'category'),
+                description: str(f, 'description'),
+                diet: str(f, 'diet'),
+                price: paise(str(f, 'price')),
+                photo: str(f, 'photo') === '' ? null : Number(str(f, 'photo')),
+                active: f.has('active'),
+                starter: f.has('starter'),
+              }
+              const image = f.get('image')
+              let body: typeof fields | FormData = fields
+              if (image instanceof File && image.size) {
+                if (image.size > 4 * 1024 * 1024) throw Error('Choose a photo up to 4 MB.')
+                body = new FormData()
+                body.append('image', image)
+                body.append('fields', JSON.stringify(fields))
+              }
               await request(
                 '/products' + (product ? '/' + product.id : ''),
-                {
-                  name: str(f, 'name'),
-                  category: str(f, 'category'),
-                  description: str(f, 'description'),
-                  diet: str(f, 'diet'),
-                  price: paise(str(f, 'price')),
-                  photo: str(f, 'photo') === '' ? null : Number(str(f, 'photo')),
-                  active: f.has('active'),
-                  starter: f.has('starter'),
-                },
+                body,
                 product ? 'PATCH' : 'POST',
               )
               await refresh()
@@ -546,6 +570,9 @@ export function MenuPage({ global = false }: { global?: boolean }) {
                 Photo
                 <Choice aria-label="Photo" name="photo" defaultValue={product?.photo ?? ''}>
                   <option value="">No image</option>
+                  {product?.photo != null && product.photo >= 16 && (
+                    <option value={product.photo}>Uploaded photo</option>
+                  )}
                   {catalog.map((n, i) => (
                     <option key={n} value={i}>
                       {n}
@@ -554,6 +581,18 @@ export function MenuPage({ global = false }: { global?: boolean }) {
                 </Choice>
               </label>
             </div>
+            {process.env.NEXT_PUBLIC_TAVLO_MEDIA === 'storage' && (
+              <label className="field-v">
+                Upload a product photo
+                <input
+                  type="file"
+                  accept="image/jpeg,image/webp,image/png"
+                  name="image"
+                  className="product-file"
+                />
+                <small>A new JPG, PNG or WebP replaces the selection above. Up to 4 MB.</small>
+              </label>
+            )}
             <label className="row-v justify-between">
               Include on new restaurant menus
               <Switch name="starter" defaultChecked={product?.starter ?? false} />
@@ -893,7 +932,14 @@ export function Rewards() {
     [enabled, toggle] = useState(r.rewardOn)
   return (
     <>
-      <Head title="Surprise box" subtitle="Turn a regular visit into a complimentary dish." />
+      <Head
+        title={
+          <>
+            Surprise <em>box</em>
+          </>
+        }
+        subtitle="Turn a regular visit into a complimentary dish."
+      />
       <div className="split-v">
         <section className="surface-v">
           <Save

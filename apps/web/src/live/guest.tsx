@@ -73,7 +73,7 @@ export function GuestMenu({ id }: { id: string }) {
       document.removeEventListener('visibilitychange', refresh)
     }
   }, [id])
-  if (!data) return <Loading error={error} />
+  if (!data) return <Loading scene="menu" error={error} />
   return <DiningRoom key={id} data={data} load={load} error={error} />
 }
 

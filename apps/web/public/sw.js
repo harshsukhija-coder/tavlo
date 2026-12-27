@@ -1,5 +1,5 @@
 // Same-origin static shell only. Restaurant data stays outside the HTTP cache.
-const cacheName = 'tavlo-training-v4'
+const cacheName = 'tavlo-training-v5'
 const legacyScope = new URL(self.registration.scope).pathname === '/'
 async function install() {
   // Retire earlier root registrations without caching development bundles.
@@ -9,6 +9,7 @@ async function install() {
   if (!root.ok) throw new Error('Shell unavailable')
   const html = await root.clone().text()
   const resources = new Set([
+    '/icon.svg',
     '/menu.png',
     '/dishes.png',
     ...Array.from(html.matchAll(/(?:href|src)="(\/_next\/static\/[^"]+)"/g), (m) => m[1]),
@@ -40,6 +41,7 @@ self.addEventListener('fetch', (event) => {
     )
   } else if (
     url.pathname.startsWith('/_next/static/') ||
+    url.pathname === '/icon.svg' ||
     url.pathname === '/menu.png' ||
     url.pathname === '/dishes.png'
   ) {

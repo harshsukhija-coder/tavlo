@@ -156,7 +156,15 @@ export function Queue({ kitchen = false }: { kitchen?: boolean }) {
   return (
     <>
       <Head
-        title={kitchen ? 'Kitchen display' : 'Orders'}
+        title={
+          kitchen ? (
+            <>
+              Kitchen <em>display</em>
+            </>
+          ) : (
+            'Orders'
+          )
+        }
         subtitle={
           kitchen
             ? 'Oldest tickets first · updates every six seconds'
@@ -356,7 +364,11 @@ export function Tables() {
   return (
     <>
       <Head
-        title="Tables & QR"
+        title={
+          <>
+            Tables <em>&amp; QR</em>
+          </>
+        }
         subtitle={all.length - groups.size + ' available · ' + groups.size + ' occupied'}
       >
         <div className="table-mode">
