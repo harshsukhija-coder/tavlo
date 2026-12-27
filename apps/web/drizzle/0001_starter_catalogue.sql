@@ -1,0 +1,1 @@
+ALTER TABLE "products" ADD COLUMN "starter" boolean DEFAULT true NOT NULL;

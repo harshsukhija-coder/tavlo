@@ -1,0 +1,36 @@
+import { chromium } from '@playwright/test'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+const browser = await chromium.launch({ channel: 'chrome', headless: true })
+const page = await browser.newPage({ hasTouch: true })
+page.on('pageerror', console.error)
+const out = process.env.PREVIEW_DIR || tmpdir()
+const home = process.env.PREVIEW_URL || 'http://127.0.0.1:3000/training/'
+async function snap(name, width, height = 844) {
+  await page.setViewportSize({ width, height })
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(290)
+  await page.screenshot({ path: join(out, 'tavlo-' + name + '.png') })
+}
+await page.goto(home)
+await page.waitForSelector('h1')
+await snap(1440, 1440, 960)
+await snap(390, 390)
+await snap(320, 320)
+await page.setViewportSize({ width: 1280, height: 840 })
+await page.getByLabel('Toggle theme').click()
+await snap('light', 1280)
+await snap('phone', 390)
+await page.goto(home + 'pos')
+await page.waitForSelector('.food')
+await snap('menu', 390)
+await page.getByLabel('Add Butter Chicken', { exact: true }).click()
+await page.getByText(/View cart/).click()
+await snap('cart', 390)
+await page.goto(home + 'orders')
+await page.waitForSelector('.recent')
+await snap('orders', 390)
+await page.goto(home + 'tenants')
+await page.waitForSelector('.data-grid')
+await snap('tenants', 390)
+await browser.close()

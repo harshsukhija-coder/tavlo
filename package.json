@@ -1,0 +1,21 @@
+{
+  "name": "tavlo",
+  "private": true,
+  "packageManager": "pnpm@11.24.0",
+  "scripts": {
+    "dev": "pnpm --filter @tavlo/web dev",
+    "build": "turbo run build",
+    "start": "pnpm --filter @tavlo/web start",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "test:e2e": "pnpm --filter @tavlo/web test:e2e",
+    "db:generate": "pnpm --filter @tavlo/web db:generate",
+    "db:migrate": "pnpm --filter @tavlo/web db:migrate",
+    "db:seed": "pnpm --filter @tavlo/web db:seed",
+    "test:api": "pnpm --filter @tavlo/web test:api"
+  },
+  "devDependencies": {
+    "turbo": "^2.5.8",
+    "prettier": "^3.6.2"
+  }
+}
