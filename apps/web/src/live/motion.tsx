@@ -96,7 +96,7 @@ export function Dust({ paused }: { paused: boolean }) {
           yy > h * 0.14 &&
           yy < h * (w < 800 ? 0.57 : 0.83)
         ctx.globalAlpha = (textZone ? 0.13 : 0.66) * (0.79 + 0.2 * Math.sin(time + p.a))
-        ctx.fillStyle = ['#edc8ff', '#a387ff', '#ffb783', '#8270ff'][p.kind % 4]
+        ctx.fillStyle = ['#e0ffed', '#58f494', '#ffb783', '#65f3bf'][p.kind % 4]
         ctx.save()
         ctx.translate(xx, yy)
         ctx.rotate(time * 0.65 + p.a)

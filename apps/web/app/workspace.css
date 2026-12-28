@@ -122,7 +122,7 @@ body:has(:is(.studio, .diner-v, .auth-v, .load-v)) {
   border: 1px solid transparent;
 }
 :is(.studio, .diner-v, .auth-v, .paper-sheet, .load-v) [data-variant='default']:hover {
-  box-shadow: 0 0 24px #9166f54d;
+  box-shadow: 0 0 24px #39cb804d;
 }
 :is(.studio, .diner-v, .auth-v, .paper-sheet, .load-v) [data-variant='outline'],
 .period-v,
@@ -745,7 +745,7 @@ button.surface-v:hover,
 }
 .meter-art svg path.on {
   stroke: var(--hot);
-  filter: drop-shadow(0 0 6px #8356ea40);
+  filter: drop-shadow(0 0 6px #39cb8040);
 }
 .meter-art > div {
   position: absolute;
@@ -931,7 +931,7 @@ button.surface-v:hover,
   width: 82%;
   max-width: 34px;
   border-radius: 10px 10px 0 0;
-  background: linear-gradient(var(--flare), #7554bcc2);
+  background: linear-gradient(var(--flare), #39cb80c2);
 }
 .sales-bars button:hover span {
   background: var(--accent);
@@ -1399,7 +1399,7 @@ button.surface-v:hover,
 }
 .combo-card,
 .visit-box {
-  background: radial-gradient(ellipse at 80% 0%, #8356ea2b, transparent 80%), var(--glass);
+  background: radial-gradient(ellipse at 80% 0%, #39cb802b, transparent 80%), var(--glass);
   border-color: var(--rim);
 }
 .combo-card > span {
@@ -2261,7 +2261,7 @@ button.surface-v:hover,
 .bundle-cover {
   height: 114px;
   justify-content: center;
-  background: radial-gradient(ellipse at bottom, #9166f54a, transparent), var(--tone);
+  background: radial-gradient(ellipse at bottom, #39cb804a, transparent), var(--tone);
   border-radius: 17px;
   gap: 0;
 }

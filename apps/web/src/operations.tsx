@@ -604,7 +604,7 @@ function bell() {
   osc.onended = () => void c.close()
 }
 export function Kitchen() {
-  const { data, write, go } = useApp(),
+  const { data, write, go, user } = useApp(),
     elapsed = useTime()
   const [station, set] = useState('All stations'),
     [stage, filter] = useState('All tickets')
@@ -671,22 +671,26 @@ export function Kitchen() {
               </div>
             ))}
             <div className="mt-auto pt-3">
-              <button
-                className="btn primary w-full"
-                onClick={() =>
-                  write(
-                    'Kitchen #' + t.no + ' · ' + advance(t),
-                    (d) => (d.orders.find((a) => a.id === t.id)!.stage = advance(t)!),
-                  )
-                }
-              >
-                {t.stage === 'New'
-                  ? 'Start preparing'
-                  : t.stage === 'Preparing'
-                    ? 'Mark ready'
-                    : 'Mark served'}
-                <ArrowRight size={16} />
-              </button>
+              {t.stage === 'Ready' && user.role === 'Kitchen staff' ? (
+                <span>Waiting for the cashier to serve</span>
+              ) : (
+                <button
+                  className="btn primary w-full"
+                  onClick={() =>
+                    write(
+                      'Kitchen #' + t.no + ' · ' + advance(t),
+                      (d) => (d.orders.find((a) => a.id === t.id)!.stage = advance(t)!),
+                    )
+                  }
+                >
+                  {t.stage === 'New'
+                    ? 'Start preparing'
+                    : t.stage === 'Preparing'
+                      ? 'Mark ready'
+                      : 'Mark served'}
+                  <ArrowRight size={16} />
+                </button>
+              )}
             </div>
           </section>
         ))}

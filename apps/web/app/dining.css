@@ -243,8 +243,8 @@
 }
 .special-banner {
   background:
-    radial-gradient(ellipse 75% 145% at 84% 94%, #7453f457, transparent),
-    linear-gradient(123deg, var(--film), #8454dc24), var(--glass);
+    radial-gradient(ellipse 75% 145% at 84% 94%, #39cb8057, transparent),
+    linear-gradient(123deg, var(--film), #39cb8024), var(--glass);
   border: 1px solid var(--rim);
   flex: 1 0 48%;
   min-height: 224px;
@@ -266,9 +266,9 @@
   z-index: -1;
   border: 1px solid var(--rule);
   box-shadow:
-    0 0 0 30px #ad9aff09,
-    0 0 0 60px #ad9aff09,
-    0 0 0 90px #ad9aff09;
+    0 0 0 30px #39cb8009,
+    0 0 0 60px #39cb8009,
+    0 0 0 90px #39cb8009;
 }
 .special-copy {
   display: flex;
@@ -474,7 +474,7 @@
 .plus-dish {
   background: var(--action);
   color: var(--btn-ink);
-  box-shadow: 0 4px 14px #805ad52e;
+  box-shadow: 0 4px 14px #39cb802e;
 }
 .dish-price .qty {
   color: var(--accent);
@@ -822,7 +822,7 @@
 .reward-stage {
   background:
     radial-gradient(ellipse at 50% 34%, #ffb07b45, transparent 55%),
-    linear-gradient(130deg, #8454dc26, #9961ea36);
+    linear-gradient(130deg, #39cb8026, #39cb8036);
 }
 .reward-stage .stars {
   position: absolute;

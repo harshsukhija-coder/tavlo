@@ -12,7 +12,7 @@ export function Brand() {
         unoptimized
         loading="eager"
       />
-      Tavlo
+      Tavlo<span className="pulse-name">Pulse</span>
     </span>
   )
 }

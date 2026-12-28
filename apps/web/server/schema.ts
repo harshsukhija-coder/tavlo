@@ -13,7 +13,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
-import type { Group, Line, PurchaseLine } from '../src/live/types'
+import type { Group, Line, PurchaseLine, RecipePart, Deal } from '../src/live/types'
 const id = () => uuid('id').defaultRandom().primaryKey()
 const created = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 export const organizationKind = pgEnum('organization_kind', ['root', 'general'])
@@ -46,6 +46,9 @@ export const restaurants = pgTable('restaurants', {
   open: boolean('open').notNull().default(true),
   rewardEvery: integer('reward_every').notNull().default(8),
   rewardItems: jsonb('reward_items').$type<string[]>().notNull().default([]),
+  visitMinimum: integer('visit_minimum').notNull().default(0),
+  redeemMinimum: integer('redeem_minimum').notNull().default(0),
+  giftDays: integer('gift_days').notNull().default(30),
   rewardOn: boolean('reward_on').notNull().default(true),
   created: created(),
 }).enableRLS()
@@ -86,6 +89,11 @@ export const menu = pgTable(
   'menu_items',
   {
     restaurantId: shop(),
+    localName: text('local_name'),
+    localDescription: text('local_description'),
+    localPhoto: integer('local_photo'),
+    track: boolean('track').notNull().default(false),
+    recipe: jsonb('recipe').$type<RecipePart[]>().notNull().default([]),
     productId: uuid('product_id')
       .notNull()
       .references(() => products.id),
@@ -105,8 +113,47 @@ export const combos = pgTable('combos', {
 }).enableRLS()
 export const customers = pgTable(
   'customers',
-  { id: id(), restaurantId: shop(), phone: text('phone').notNull(), created: created() },
+  {
+    id: id(),
+    restaurantId: shop(),
+    phone: text('phone').notNull(),
+    name: text('name'),
+    dob: text('dob'),
+    firstDevice: text('first_device'),
+    codeHash: text('code_hash'),
+    codeUntil: timestamp('code_until', { withTimezone: true }),
+    linkedDevice: text('linked_device'),
+    linkedUntil: timestamp('linked_until', { withTimezone: true }),
+    created: created(),
+  },
   (t) => [unique().on(t.restaurantId, t.phone)],
+).enableRLS()
+export const offers = pgTable(
+  'offers',
+  {
+    id: id(),
+    restaurantId: shop(),
+    name: text('name').notNull(),
+    active: boolean('active').notNull().default(true),
+    rule: jsonb('rule').$type<Deal>().notNull(),
+    created: created(),
+  },
+  (t) => [index('offers_shop').on(t.restaurantId)],
+).enableRLS()
+export const gifts = pgTable(
+  'gifts',
+  {
+    id: id(),
+    restaurantId: shop(),
+    customerId: uuid('customer_id')
+      .references(() => customers.id)
+      .notNull(),
+    earned: integer('earned').notNull(),
+    expires: timestamp('expires', { withTimezone: true }).notNull(),
+    used: boolean('used').notNull().default(false),
+    created: created(),
+  },
+  (t) => [unique().on(t.restaurantId, t.customerId, t.earned)],
 ).enableRLS()
 export const orders = pgTable(
   'orders',
@@ -125,6 +172,13 @@ export const orders = pgTable(
     payment: text('payment'),
     reason: text('cancel_reason'),
     reward: text('reward'),
+    giftId: uuid('gift_id').references(() => gifts.id),
+    discount: bigint('discount', { mode: 'number' }).notNull().default(0),
+    promotion: text('promotion'),
+    visitMinimum: integer('visit_minimum').notNull().default(0),
+    deals: jsonb('deals').$type<{ id: string; name: string; rule: Deal }[]>().notNull().default([]),
+    additions: jsonb('additions').$type<string[]>().notNull().default([]),
+    usage: jsonb('usage').$type<RecipePart[]>().notNull().default([]),
     visit: integer('visit'),
     completed: timestamp('completed_at', { withTimezone: true }),
     created: created(),
@@ -192,6 +246,8 @@ export const audit = pgTable('activity', {
 // number when a product changes so historical order lines can still render it.
 export const productPhotos = pgTable('product_photos', {
   id: integer('id').primaryKey().generatedAlwaysAsIdentity({ startWith: 16 }),
+  localWebp: text('local_webp'),
+  restaurantId: uuid('restaurant_id').references(() => restaurants.id),
   created: created(),
 }).enableRLS()
 

@@ -10,14 +10,16 @@ import {
   Sheet,
   DishPhoto,
   Loading,
+  Save,
   Empty,
   money,
   when,
 } from './shared'
 import type { Restaurant, Order } from './types'
 import { ThemeSwitch } from './shell'
+import { OfferStrip } from './offers'
 import { ScanTable } from './scanner'
-import { useBasket, Counter, BasketControls, type Book } from './basket'
+import { requestId, useBasket, Counter, BasketControls, type Book } from './basket'
 export function Directory() {
   const [items, set] = useState<Restaurant[]>(),
     [q, search] = useState(''),
@@ -71,12 +73,86 @@ export function Directory() {
     </div>
   )
 }
+export function Redeem({
+  order,
+  restaurant,
+  expires,
+  guest = false,
+  refresh,
+}: {
+  order: Order
+  restaurant: Restaurant
+  expires?: string
+  guest?: boolean
+  refresh: () => Promise<void>
+}) {
+  const [open, toggle] = useState(false),
+    [key, set] = useState('')
+  if (
+    !restaurant.open ||
+    !restaurant.rewardOn ||
+    !expires ||
+    order.reward ||
+    !['New', 'Preparing', 'Ready'].includes(order.stage)
+  )
+    return null
+  const eligible = order.total >= restaurant.redeemMinimum
+  return (
+    <>
+      <div className="pulse-callout">
+        <small>
+          Gift expires {when(expires)} IST · Minimum {money(restaurant.redeemMinimum)}
+        </small>
+        <Button
+          variant="outline"
+          disabled={!eligible}
+          onClick={() => {
+            set(requestId())
+            toggle(true)
+          }}
+        >
+          Redeem surprise gift
+        </Button>
+      </div>
+      {open && (
+        <Sheet title={'Redeem on #' + order.number + '?'} close={() => toggle(false)}>
+          <Save
+            label="Confirm redemption"
+            save={async () => {
+              await request(
+                (guest ? '/public' : '') +
+                  '/restaurants/' +
+                  restaurant.id +
+                  '/orders/' +
+                  order.id +
+                  '/items',
+                { table: order.table, redeem: true, requestId: key, expectedTotal: order.total },
+              )
+              toggle(false)
+              await refresh()
+            }}
+          >
+            <p>
+              {guest
+                ? 'Use your oldest available gift for a free dish.'
+                : 'Confirm the guest wants to use their oldest available gift.'}{' '}
+              This sends a new dish to the kitchen. The bill stays at {money(order.total)}.
+            </p>
+          </Save>
+        </Sheet>
+      )}
+    </>
+  )
+}
 export function OrderLines({ order: o }: { order: Order }) {
   return (
     <div className="line-stack">
       {o.lines.map((l, i) => (
         <div className="bill-line" key={i}>
           <div>
+            {!!l.round && o.lines[i - 1]?.round !== l.round && (
+              <small className="pulse-tag">Addition {l.round}</small>
+            )}
             <strong>
               {l.qty} × {l.name}
             </strong>
@@ -87,6 +163,12 @@ export function OrderLines({ order: o }: { order: Order }) {
           {l.price != null && <b>{l.price ? money(l.price * l.qty) : 'Free'}</b>}
         </div>
       ))}
+      {o.discount > 0 && (
+        <div className="bill-line">
+          <span>{o.promotion}</span>
+          <b>−{money(o.discount)}</b>
+        </div>
+      )}
       {o.note && <p className="note-v">{o.note}</p>}
       {o.reason && <p>{o.reason}</p>}
     </div>
@@ -135,6 +217,15 @@ export function OrderPad({ book, after }: { book: Book; after: (table: string) =
   const { visible, more } = useMenuWindow(food, [q, category])
   return (
     <div className="menu-pad">
+      {basket.current ? (
+        <div className="pulse-callout">
+          Adding to #{basket.current.number} · Table {basket.current.table} · Existing bill{' '}
+          {money(basket.current.total)}
+        </div>
+      ) : (
+        <OfferStrip book={book} />
+      )}
+      {basket.closed && <p className="problem">This order is no longer editable.</p>}
       <div className="menu-controls">
         <Find q={q} set={search} placeholder="Search dishes and combos" />
         <div className="food-filters">

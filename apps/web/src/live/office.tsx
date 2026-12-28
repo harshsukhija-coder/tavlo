@@ -1,4 +1,5 @@
 import { SkeletonRows } from '../loading'
+import { istDate, normalizePhone } from './pricing'
 import { descriptions } from './access'
 import { Choice } from './choice'
 import { useEffect, useState } from 'react'
@@ -20,7 +21,7 @@ import {
 import { useStudio } from './context'
 import { Button, Field, Find, Head, Empty, Save, Sheet, Status, request, str, when, money } from './shared'
 import { Credentials, SignUpFields } from './shared'
-import type { Org } from './types'
+import type { Org, State } from './types'
 import { paise } from '../money'
 export function Tenants() {
   const [list, set] = useState<Org[]>(),
@@ -113,7 +114,8 @@ export function Tenants() {
 }
 export function Team() {
   const { data, write, toast, go } = useStudio(),
-    [add, set] = useState(false)
+    [add, set] = useState(false),
+    [member, selectMember] = useState<State['staff'][number]>()
   return (
     <>
       <Head title="Team" subtitle="Staff accounts are limited to the selected restaurant.">
@@ -136,7 +138,17 @@ export function Team() {
                   <b>{s.name}</b>
                   <small>{s.email}</small>
                 </div>
-                <Badge variant="secondary">{s.role}</Badge>
+                {s.role === 'owner' ? (
+                  <Badge variant="secondary">{s.role}</Badge>
+                ) : (
+                  <button
+                    className="text-link"
+                    aria-label={'Edit role for ' + s.name}
+                    onClick={() => selectMember(s)}
+                  >
+                    {s.role} · Edit
+                  </button>
+                )}
                 {s.role !== 'owner' && (
                   <Switch
                     aria-label={'Active ' + s.name}
@@ -163,6 +175,34 @@ export function Team() {
           ))}
         </div>
       </div>
+      {member && (
+        <Sheet
+          title={'Edit role · ' + member.name}
+          description="Saving a role signs this staff member out on all devices."
+          close={() => selectMember(undefined)}
+        >
+          <Save
+            label="Update role"
+            save={async (f) => {
+              await write('/staff/' + member.id, { role: f.get('role') }, 'PATCH')
+              selectMember(undefined)
+            }}
+          >
+            <label className="field-v">
+              Role
+              <Choice aria-label="Role" name="role" defaultValue={member.role}>
+                {Object.keys(descriptions)
+                  .slice(1)
+                  .map((role) => (
+                    <option key={role} value={role}>
+                      {role}
+                    </option>
+                  ))}
+              </Choice>
+            </label>
+          </Save>
+        </Sheet>
+      )}
       {add && (
         <Sheet title="Add team member" close={() => set(false)}>
           <Save
@@ -259,44 +299,131 @@ export function SettingsPage() {
   )
 }
 export function Customers() {
-  const { data } = useStudio(),
-    [q, search] = useState('')
-  const list = data.customers.filter((c) => c.phone.includes(q))
+  const { data, profile } = useStudio()
+  const [q, search] = useState(''),
+    [birthday, filter] = useState(false),
+    [current, select] = useState<string>(),
+    [code, setCode] = useState('')
+  const manager = profile.user.role !== 'cashier'
+  const today = istDate().slice(5)
+  const birthdays = data.customers.filter((p) => p.dob?.slice(5) === today)
+  const list = (birthday ? birthdays : data.customers).filter(
+    (p) => p.phone.includes(normalizePhone(q)) || (p.name || '').toLowerCase().includes(q.toLowerCase()),
+  )
+  const customer = data.customers.find((p) => p.id === current)
   return (
     <>
-      <Head title="Customers" subtitle="Visits come from completed dine-in orders at this restaurant." />
-      <div className="surface-v">
-        <Find q={q} set={search} placeholder="Find by phone number" />
+      <Head
+        title="Customers"
+        subtitle="Find past orders, visits and available gifts for this restaurant."
+      />
+      <div className="surface-v vstack">
+        {manager && (
+          <div className="food-filters">
+            <button
+              aria-pressed={!birthday}
+              className={!birthday ? 'chosen' : ''}
+              onClick={() => filter(false)}
+            >
+              All guests
+            </button>
+            <button
+              aria-pressed={birthday}
+              className={birthday ? 'chosen' : ''}
+              onClick={() => filter(true)}
+            >
+              Birthdays today · {birthdays.length}
+            </button>
+          </div>
+        )}
+        <Find q={q} set={search} placeholder="Find by phone number or name" />
         <div className="rows-v">
-          {list.map((c) => {
-            const paid = data.orders.filter((o) => o.customerId === c.id && o.completed)
-            return (
-              <div key={c.id} className="row-v">
-                <div className="grow">
-                  <strong>+91 {c.phone}</strong>
-                  <small>
-                    {c.visits} visits · {paid.filter((o) => o.reward).length} gifts
-                  </small>
-                </div>
-                <b>{money(paid.reduce((n, o) => n + o.total, 0))}</b>
-              </div>
-            )
-          })}
+          {list.map((c) => (
+            <button
+              key={c.id}
+              className="row-v w-full text-left"
+              onClick={() => {
+                select(c.id)
+                setCode('')
+              }}
+            >
+              <span className="member-avatar">{c.name?.slice(0, 1) || '#'}</span>
+              <span className="grow">
+                <b>{c.name || '+91 ' + c.phone}</b>
+                <small>
+                  {c.name ? c.phone + ' · ' : ''}
+                  {c.visits} visits · {c.gifts.length} gifts
+                </small>
+              </span>
+              <ArrowRight size={17} />
+            </button>
+          ))}
           {!list.length && (
-            <div className="waiting-v">
-              <div className="empty-art">
-                <Users />
-              </div>
-              <h3>{q ? 'No matching customers' : 'Your guest list starts here'}</h3>
-              <p>
-                {q
-                  ? 'Try another number.'
-                  : 'Guests appear here after placing an order with a mobile number.'}
-              </p>
-            </div>
+            <p>
+              {birthday
+                ? 'No matching birthdays today.'
+                : q
+                  ? 'No matching customers.'
+                  : 'Guests appear after ordering with a mobile number.'}
+            </p>
           )}
         </div>
       </div>
+      {customer && (
+        <Sheet
+          title={customer.name || 'Guest'}
+          close={() => select(undefined)}
+          description={'+91 ' + customer.phone + ' · ' + customer.visits + ' visits'}
+        >
+          {customer.dob && <p>Birthday · {customer.dob}</p>}
+          {customer.gifts.map((g) => (
+            <div key={g.id} className="pulse-callout">
+              Gift expires {when(g.expires)} · Redeem from {money(data.restaurant.redeemMinimum)}
+            </div>
+          ))}
+          <details className="pulse-callout">
+            <summary>Link order history to a device</summary>
+            <p>
+              Verify the guest controls this number before sharing a code. It unlocks their orders and gifts
+              for 12 hours.
+            </p>
+            {code ? (
+              <strong>One-time code · {code} · valid for 10 minutes</strong>
+            ) : (
+              <Save
+                label="Issue code"
+                save={async () => {
+                  const response = await request<{ code: string }>(
+                    '/restaurants/' + data.restaurant.id + '/customers/' + customer.id + '/code',
+                    {},
+                  )
+                  setCode(response.code)
+                }}
+              >
+                <label className="pulse-check">
+                  <input type="checkbox" required />I verified this guest’s mobile number.
+                </label>
+              </Save>
+            )}
+          </details>
+          <h3>Order history</h3>
+          {data.orders
+            .filter((o) => o.customerId === customer.id)
+            .map((o) => (
+              <details key={o.id}>
+                <summary>
+                  #{o.number} · {o.stage} · {money(o.total)}
+                </summary>
+                <small>{when(o.created)}</small>
+                {o.lines.map((l, i) => (
+                  <p key={i}>
+                    {l.qty} × {l.name}
+                  </p>
+                ))}
+              </details>
+            ))}
+        </Sheet>
+      )}
     </>
   )
 }

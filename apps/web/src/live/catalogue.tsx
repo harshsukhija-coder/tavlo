@@ -1,3 +1,4 @@
+import { MenuEditor } from './menu-editor'
 import { SkeletonRows } from '../loading'
 import { Choice } from './choice'
 import { useState, useEffect, useMemo } from 'react'
@@ -354,6 +355,7 @@ export function MenuPage({ global = false }: { global?: boolean }) {
                         <strong>{m.name}</strong>
                         <small>
                           {m.category} · {m.diet} {m.active ? '' : '· Disabled globally'}
+                          {!global && own?.track ? ' · Stock tracked' : ''}
                         </small>
                       </div>
                       <b>{money(m.price)}</b>
@@ -469,44 +471,7 @@ export function MenuPage({ global = false }: { global?: boolean }) {
           </Save>
         </Sheet>
       )}
-      {local && (
-        <Sheet
-          title={local.name}
-          description={
-            (global ? 'Suggested price ' : 'Menu price ') +
-            money(local.price) +
-            ' · This change applies only to ' +
-            d.restaurant.name +
-            '.'
-          }
-          close={() => pick(undefined)}
-        >
-          <Save
-            label={entry ? 'Save changes' : 'Add to menu'}
-            save={async (f) => {
-              await write(
-                '/menu',
-                { productId: local.id, price: paise(str(f, 'price')), available: f.has('available') },
-                'PUT',
-              )
-              pick(undefined)
-            }}
-          >
-            <Field
-              label="Restaurant price (₹)"
-              name="price"
-              type="number"
-              min=".01"
-              step=".01"
-              defaultValue={(entry?.price ?? local.price) / 100}
-            />
-            <label className="row-v justify-between">
-              Available to order
-              <Switch name="available" defaultChecked={entry?.available ?? true} />
-            </label>
-          </Save>
-        </Sheet>
-      )}
+      {local && <MenuEditor product={local} entry={entry} close={() => pick(undefined)} />}
       {editing && (
         <Sheet title={product ? 'Edit global product' : 'New global product'} close={() => edit(undefined)}>
           <Save
@@ -581,7 +546,7 @@ export function MenuPage({ global = false }: { global?: boolean }) {
                 </Choice>
               </label>
             </div>
-            {process.env.NEXT_PUBLIC_TAVLO_MEDIA === 'storage' && (
+            {
               <label className="field-v">
                 Upload a product photo
                 <input
@@ -592,7 +557,7 @@ export function MenuPage({ global = false }: { global?: boolean }) {
                 />
                 <small>A new JPG, PNG or WebP replaces the selection above. Up to 4 MB.</small>
               </label>
-            )}
+            }
             <label className="row-v justify-between">
               Include on new restaurant menus
               <Switch name="starter" defaultChecked={product?.starter ?? false} />
@@ -944,7 +909,18 @@ export function Rewards() {
         <section className="surface-v">
           <Save
             save={async (f) =>
-              write('', { rewardEvery: every, rewardOn: enabled, rewardItems: f.getAll('item') }, 'PATCH')
+              write(
+                '',
+                {
+                  rewardEvery: every,
+                  rewardOn: enabled,
+                  rewardItems: f.getAll('item'),
+                  visitMinimum: paise(str(f, 'visitMinimum')),
+                  redeemMinimum: paise(str(f, 'redeemMinimum')),
+                  giftDays: Number(f.get('giftDays')),
+                },
+                'PATCH',
+              )
             }
           >
             <label className="bill-line">
@@ -958,6 +934,30 @@ export function Rewards() {
               value={every || ''}
               onChange={(e) => set(Number(e.target.value))}
               label="Give a free item every (visits)"
+            />
+            <Field
+              label="Minimum for a visit (₹)"
+              type="number"
+              min="0"
+              step=".01"
+              name="visitMinimum"
+              defaultValue={r.visitMinimum / 100}
+            />
+            <Field
+              label="Minimum to redeem (₹)"
+              type="number"
+              min="0"
+              step=".01"
+              name="redeemMinimum"
+              defaultValue={r.redeemMinimum / 100}
+            />
+            <Field
+              label="Gift validity (days)"
+              type="number"
+              min="1"
+              max="3650"
+              name="giftDays"
+              defaultValue={r.giftDays}
             />
             <h3>Surprise selection</h3>
             <p>One available dish will be picked at random. Guests pay nothing for this item.</p>
@@ -981,8 +981,8 @@ export function Rewards() {
           <h3>Guest preview</h3>
           {every >= 2 && every <= 100 && <VisitCard visits={every - 1} every={every} />}
           <p>
-            Each paid dine-in order counts once at this restaurant. Changing the interval affects future
-            orders. Cancelled orders never count.
+            After {Math.max(every - 1, 1)} qualifying visits, the guest can redeem on the next order or save
+            the gift. Minimums use the total after discounts. Expiry changes apply to new gifts.
           </p>
         </div>
       </div>

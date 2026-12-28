@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="#bda4ff">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="#51e78a">
   <title>Tavlo</title>
   <g transform="translate(0 2) rotate(-17 32 32)">
     <circle cx="32" cy="10" r="5"/>
     <path fill-rule="evenodd" d="M9 36a23 23 0 0 1 46 0Q32 39 9 36Zm17-17q-1 7-8 8 7 1 8 8 1-7 8-8-7-1-8-8Z"/>
-    <path fill="#ffb07b" d="M7 30C-6 33-3 45 32 45s38-12 25-14c9 6-6 10-25 10S-2 36 7 30Z"/>
+    <path fill="#b1fa68" d="M7 30C-6 33-3 45 32 45s38-12 25-14c9 6-6 10-25 10S-2 36 7 30Z"/>
     <path d="M13 46q19 4 38 0c-7 11-31 11-38 0Z"/>
   </g>
-  <path fill="#ffb07b" d="M52 4q1 6 7 7-6 1-7 7-1-6-7-7 6-1 7-7Z"/>
+  <path fill="#b1fa68" d="M52 4q1 6 7 7-6 1-7 7-1-6-7-7 6-1 7-7Z"/>
 </svg>

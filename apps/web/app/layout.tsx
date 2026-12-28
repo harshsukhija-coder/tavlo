@@ -5,9 +5,10 @@ import './site.css'
 import './workspace.css'
 import './dining.css'
 import './loading.css'
+import './pulse.css'
 import type { Metadata } from 'next'
 export const metadata: Metadata = {
-  title: 'Tavlo · Restaurant OS',
+  title: 'Tavlo Pulse · Restaurant OS',
   description: 'Manage orders, tables, kitchen and restaurant operations with Tavlo.',
 }
 export default function Layout({ children }: { children: React.ReactNode }) {

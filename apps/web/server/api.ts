@@ -1,4 +1,6 @@
 import { owners, manage, purchase, billing, prepare, platformOnly } from '../src/live/access'
+import { randomInt } from 'node:crypto'
+import { dayInIndia } from '../src/live/pricing'
 import { Hono, type Context } from 'hono'
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
 import { HTTPException } from 'hono/http-exception'
@@ -22,6 +24,11 @@ import { db, type Tx } from './db'
 import * as s from './schema'
 import { stages, type User } from '../src/live/types'
 import {
+  availableGifts,
+  listOffers,
+  move,
+  trusted,
+  mobile,
   check,
   key,
   encode,
@@ -36,6 +43,7 @@ import {
   price,
   anyId,
   orderInput,
+  additionInput,
   signupSchema,
   placeOrder,
   findShop,
@@ -78,6 +86,12 @@ async function throttle(key: string, max = 12) {
   if (entry.hits > max) reject('Too many attempts. Try again in a minute.', 429)
 }
 function isProductUpload(c: Context) {
+  if (
+    /^\/api\/restaurants\/[\da-f-]+\/menu$/i.test(c.req.path) &&
+    c.req.method === 'PUT' &&
+    c.req.header('content-type')?.startsWith('multipart/form-data;')
+  )
+    return true
   return (
     /^\/api\/products(?:\/[\da-f-]+)?$/i.test(c.req.path) &&
     ['POST', 'PATCH'].includes(c.req.method) &&
@@ -274,6 +288,37 @@ api.get('/products', async (c) => {
   ])
   return c.json({ items, total, page, limit, categories: categories.map((c) => c.category) })
 })
+async function uploadBytes(form?: FormData) {
+  let bytes: Buffer | undefined
+  if (form) {
+    const file = form.get('image')
+    if (!(file instanceof File) || !file.size || file.size > 4 * 1024 * 1024)
+      reject('Choose a photo up to 4 MB.')
+    const { default: sharp } = await import('sharp')
+    try {
+      const image = sharp(Buffer.from(await file.arrayBuffer()), { limitInputPixels: 20000000 })
+      const { format } = await image.metadata()
+      if (!['jpeg', 'webp', 'png'].includes(format)) throw Error()
+      bytes = await image.rotate().resize(640, 640, { fit: 'cover' }).webp({ quality: 86 }).toBuffer()
+    } catch {
+      reject('Choose a valid JPG, PNG or WebP photo up to 20 megapixels.')
+    }
+  }
+
+  return bytes
+}
+async function savePhoto(tx: Tx, bytes: Buffer, restaurantId?: string) {
+  const remote = !!process.env.TAVLO_S3_BUCKET
+  const [photo] = await tx
+    .insert(s.productPhotos)
+    .values({ restaurantId, localWebp: remote ? null : bytes.toString('base64') })
+    .returning({ id: s.productPhotos.id })
+  if (remote) {
+    const { storeImage } = await import('./storage')
+    await storeImage(photo.id + '.webp', bytes)
+  }
+  return photo.id
+}
 async function saveProduct(c: Context) {
   permit(await auth(c), platformOnly)
   const id = c.req.method === 'PATCH' ? anyId.parse(c.req.param('id')) : undefined
@@ -297,20 +342,16 @@ async function saveProduct(c: Context) {
   }
   const p = await db.transaction(async (tx) => {
     if (bytes) {
-      const [photo] = await tx.insert(s.productPhotos).values({}).returning()
-      values.photo = photo.id
+      values.photo = await savePhoto(tx, bytes)
     } else if (values.photo != null && values.photo >= 16) {
       const [found] = await tx.select().from(s.productPhotos).where(eq(s.productPhotos.id, values.photo))
-      if (!found) reject('Unknown photo.')
+      if (!found || found.restaurantId) reject('Unknown photo.')
     }
     const [row] = id
       ? await tx.update(s.products).set(values).where(eq(s.products.id, id)).returning()
       : await tx.insert(s.products).values(values).returning()
     if (!row) reject('Unknown product.', 404)
-    if (bytes) {
-      const { storeImage } = await import('./storage')
-      await storeImage(values.photo + '.webp', bytes)
-    }
+
     return row
   })
   return c.json(p, id ? 200 : 201)
@@ -334,6 +375,7 @@ api.get(path + '/workspace', async (c) => {
     ledger: [],
     staff: [],
     catalog: [],
+    offers: [],
     customers: [],
     audit: [],
   }
@@ -350,7 +392,7 @@ api.get(path + '/workspace', async (c) => {
         )
         .orderBy(desc(s.orders.number))
   if (kitchen) return c.json({ ...basics, orders: raw.map(kitchenProjection) })
-  const data = buyer ? {} : await getMenu(db, id)
+  const data = buyer ? {} : { ...(await getMenu(db, id, false, manager)), offers: await listOffers(db, id) }
   const stock = purchase.includes(user.role)
     ? {
         supplies: await db.select().from(s.supplies).where(eq(s.supplies.restaurantId, id)),
@@ -381,14 +423,29 @@ api.get(path + '/workspace', async (c) => {
           )
       : []
   const visits = new Map<string, number>()
-  if (manager)
-    for (const o of raw)
-      if (o.customerId && o.completed) visits.set(o.customerId, (visits.get(o.customerId) ?? 0) + 1)
+  for (const o of raw)
+    if (o.customerId && o.visit) visits.set(o.customerId, Math.max(o.visit, visits.get(o.customerId) ?? 0))
+  const wallets = buyer ? [] : await availableGifts(db, id)
+  const customers = buyer
+    ? []
+    : (
+        await db
+          .select({
+            id: s.customers.id,
+            phone: s.customers.phone,
+            name: s.customers.name,
+            dob: s.customers.dob,
+          })
+          .from(s.customers)
+          .where(eq(s.customers.restaurantId, id))
+      ).map((p) => ({
+        ...p,
+        dob: manager ? p.dob : null,
+        visits: visits.get(p.id) ?? 0,
+        gifts: wallets.filter((g) => g.customerId === p.id),
+      }))
   const management = manager
     ? {
-        customers: (await db.select().from(s.customers).where(eq(s.customers.restaurantId, id))).map(
-          (p) => ({ ...p, visits: visits.get(p.id) ?? 0 }),
-        ),
         audit: await db
           .select()
           .from(s.audit)
@@ -402,14 +459,53 @@ api.get(path + '/workspace', async (c) => {
     ...data,
     ...stock,
     ...management,
+    customers,
     staff,
-    orders: raw.map(({ device, ...rest }) => rest),
+    orders: raw.map(({ device, usage, additions, giftId, ...rest }) => rest),
   })
 })
 api.put(path + '/menu', async (c) => {
   const { id, user } = await access(c, manage)
-  const body = z.object({ productId: anyId, price, available: z.boolean() }).parse(await c.req.json())
+  const form = isProductUpload(c) ? await c.req.formData() : undefined
+  const body = z
+    .object({
+      productId: anyId,
+      price,
+      available: z.boolean(),
+      localName: name.nullable().optional(),
+      localDescription: z.string().trim().max(360).nullable().optional(),
+      localPhoto: z.int().min(0).max(2147483647).nullable().optional(),
+      track: z.boolean().optional(),
+      recipe: z
+        .array(z.object({ id: anyId, qty: z.int().positive().max(1000000) }))
+        .max(100)
+        .optional(),
+    })
+    .parse(form ? JSON.parse(String(form.get('fields'))) : await c.req.json())
+  const bytes = await uploadBytes(form)
   await db.transaction(async (tx) => {
+    await findShop(tx, id, true)
+    if (bytes) body.localPhoto = await savePhoto(tx, bytes, id)
+    else if (body.localPhoto != null && body.localPhoto >= 16) {
+      const [image] = await tx
+        .select({ id: s.productPhotos.id })
+        .from(s.productPhotos)
+        .where(and(eq(s.productPhotos.id, body.localPhoto), eq(s.productPhotos.restaurantId, id)))
+      if (!image) reject('Unknown restaurant photo.')
+    }
+    if (body.track !== undefined || body.recipe !== undefined) {
+      if (!body.recipe || body.track === undefined || (body.track && !body.recipe.length))
+        reject('Choose ingredients for tracking.')
+      const available = await tx
+        .select({ id: s.supplies.id })
+        .from(s.supplies)
+        .where(eq(s.supplies.restaurantId, id))
+      if (
+        new Set(body.recipe.map((r) => r.id)).size !== body.recipe.length ||
+        body.recipe.some((part) => !available.some((s) => s.id === part.id))
+      )
+        reject('Use a different local ingredient for each row.')
+    }
     const [p] = await tx.select().from(s.products).where(eq(s.products.id, body.productId))
     if (!p || (!p.active && body.available)) reject('Choose an active global product.')
     await tx
@@ -417,7 +513,7 @@ api.put(path + '/menu', async (c) => {
       .values({ ...body, restaurantId: id })
       .onConflictDoUpdate({
         target: [s.menu.restaurantId, s.menu.productId],
-        set: { price: body.price, available: body.available },
+        set: body,
       })
     await record(tx, id, user, 'Updated menu · ' + p.name)
   })
@@ -517,12 +613,14 @@ api.patch(path, async (c) => {
       rewardEvery: z.int().min(2).max(100),
       rewardItems: z.array(anyId).max(150),
       rewardOn: z.boolean(),
+      visitMinimum: z.int().min(0).max(100000000),
+      redeemMinimum: z.int().min(0).max(100000000),
+      giftDays: z.int().min(1).max(3650),
     })
     .partial()
     .parse(await c.req.json())
   if (!Object.keys(body).length) reject('No settings supplied.')
-  if (body.rewardItems || body.rewardEvery !== undefined || body.rewardOn !== undefined)
-    permit(user, owners)
+  if (Object.keys(body).some((k) => !['name', 'city', 'tables', 'open'].includes(k))) permit(user, owners)
   await db.transaction(async (tx) => {
     const shop = await findShop(tx, id, true)
     const options = body.rewardItems ?? shop.rewardItems
@@ -556,23 +654,48 @@ api.post(path + '/staff', async (c) => {
 })
 api.patch(path + '/staff/:id', async (c) => {
   const { id, user } = await access(c, owners)
-  const { active } = z.object({ active: z.boolean() }).parse(await c.req.json())
+  const changes = z
+    .object({
+      active: z.boolean().optional(),
+      role: z.enum(['manager', 'kitchen', 'cashier', 'buyer']).optional(),
+    })
+    .parse(await c.req.json())
+  if (!Object.keys(changes).length) reject('Select a role or access change.')
   const target = anyId.parse(c.req.param('id'))
   await db.transaction(async (tx) => {
     const [updated] = await tx
       .update(s.users)
-      .set({ active })
-      .where(and(eq(s.users.restaurantId, id), eq(s.users.id, target)))
+      .set(changes)
+      .where(and(eq(s.users.restaurantId, id), eq(s.users.id, target), sql`${s.users.role}<>'owner'`))
       .returning()
     if (!updated) reject('Team member not found.', 404)
-    if (!active) await tx.delete(s.sessions).where(eq(s.sessions.userId, target))
-    await record(tx, id, user, (active ? 'Enabled ' : 'Disabled ') + updated.email)
+    if (changes.active === false || changes.role)
+      await tx.delete(s.sessions).where(eq(s.sessions.userId, target))
+    await record(
+      tx,
+      id,
+      user,
+      (changes.role ? 'Assigned ' + changes.role + ' · ' : changes.active ? 'Enabled ' : 'Disabled ') +
+        updated.email,
+    )
   })
   return c.json({ ok: true })
 })
 api.post(path + '/orders', async (c) => {
   const { user, id } = await access(c, billing)
   return c.json({ id: await placeOrder(id, orderInput.parse(await c.req.json()), null, user.email) }, 201)
+})
+api.post(path + '/orders/:id/items', async (c) => {
+  const { user, id } = await access(c, billing)
+  return c.json({
+    id: await placeOrder(
+      id,
+      additionInput.parse(await c.req.json()),
+      null,
+      user.email,
+      anyId.parse(c.req.param('id')),
+    ),
+  })
 })
 api.patch(path + '/orders/:id', async (c) => {
   const { user, id } = await access(c, prepare)
@@ -584,10 +707,10 @@ api.patch(path + '/orders/:id', async (c) => {
       reason: name.optional(),
     })
     .parse(await c.req.json())
-  if (user.role === 'kitchen' && !['Preparing', 'Ready', 'Served'].includes(b.stage))
+  if (user.role === 'kitchen' && !['Preparing', 'Ready'].includes(b.stage))
     reject('Kitchen access only.', 403)
   await db.transaction(async (tx) => {
-    await findShop(tx, id, true)
+    const shop = await findShop(tx, id, true)
     const [o] = await tx
       .select()
       .from(s.orders)
@@ -601,7 +724,22 @@ api.patch(path + '/orders/:id', async (c) => {
     if (b.stage !== 'Cancelled' && b.stage !== stages[stages.findIndex((s) => s === o.stage) + 1])
       reject('Refresh and follow the order stages.', 409)
     if (done && !b.payment) reject('Select how the guest paid.')
-    const visit = done && o.customerId ? (await visitCount(tx, id, o.customerId)) + 1 : null
+    const visit =
+      done && o.customerId && o.total >= o.visitMinimum
+        ? (await visitCount(tx, id, o.customerId)) + 1
+        : null
+    if (visit && o.customerId && shop.rewardOn && (visit + 1) % shop.rewardEvery === 0) {
+      await tx.insert(s.gifts).values({
+        restaurantId: id,
+        customerId: o.customerId,
+        earned: visit,
+        expires: new Date(Date.now() + shop.giftDays * 86400000),
+      })
+    }
+    if (b.stage === 'Cancelled') {
+      for (const part of o.usage) await move(tx, id, part.id, part.qty, 'Cancelled #' + o.number)
+      if (o.giftId) await tx.update(s.gifts).set({ used: false }).where(eq(s.gifts.id, o.giftId))
+    }
     await tx
       .update(s.orders)
       .set({
@@ -617,6 +755,77 @@ api.patch(path + '/orders/:id', async (c) => {
   return c.json({ ok: true })
 })
 
+const offerSchema = z.object({
+  id: anyId.optional(),
+  name,
+  active: z.boolean(),
+  rule: z.object({
+    kind: z.enum(['percent', 'free']),
+    items: z.array(anyId).max(500),
+    days: z.array(z.int().min(0).max(6)).min(1).max(7),
+    minimum: z.int().min(0).max(100000000),
+    quantity: z.int().min(1).max(500),
+    percent: z.int().min(1).max(100),
+    freeId: anyId.optional(),
+    freeQty: z.int().min(1).max(50),
+    repeat: z.boolean(),
+  }),
+})
+api.put(path + '/offers', async (c) => {
+  const { id, user } = await access(c, manage)
+  const { id: target, ...offer } = offerSchema.parse(await c.req.json())
+  await db.transaction(async (tx) => {
+    await findShop(tx, id, true)
+    const { menu, combos } = await getMenu(tx, id)
+    const r = offer.rule
+    if (
+      r.items.some((item) => ![...menu, ...combos].some((m) => m.id === item)) ||
+      (r.kind === 'free' && !menu.some((m) => m.id === r.freeId))
+    )
+      reject('Choose items from this restaurant’s menu.')
+    if (target) {
+      const [row] = await tx
+        .update(s.offers)
+        .set(offer)
+        .where(and(eq(s.offers.restaurantId, id), eq(s.offers.id, target)))
+        .returning()
+      if (!row) reject('Offer not found.', 404)
+    } else {
+      if ((await listOffers(tx, id)).length >= 50) reject('Remove an old offer first. Maximum 50 offers.')
+      await tx.insert(s.offers).values({ ...offer, restaurantId: id })
+    }
+    await record(tx, id, user, 'Saved offer · ' + offer.name)
+  })
+  return c.json({ ok: true })
+})
+api.delete(path + '/offers/:offer', async (c) => {
+  const { id, user } = await access(c, manage)
+  await db.transaction(async (tx) => {
+    const [removed] = await tx
+      .delete(s.offers)
+      .where(and(eq(s.offers.restaurantId, id), eq(s.offers.id, anyId.parse(c.req.param('offer')))))
+      .returning()
+    if (!removed) reject('Offer not found.', 404)
+    await record(tx, id, user, 'Deleted offer · ' + removed.name)
+  })
+  return c.json({ ok: true })
+})
+api.post(path + '/customers/:customer/code', async (c) => {
+  const { id, user } = await access(c, billing)
+  const code = String(randomInt(100000, 1000000))
+  await db.transaction(async (tx) => {
+    const [found] = await tx
+      .update(s.customers)
+      .set({ codeHash: digest(code), codeUntil: new Date(Date.now() + 600000) })
+      .where(
+        and(eq(s.customers.restaurantId, id), eq(s.customers.id, anyId.parse(c.req.param('customer')))),
+      )
+      .returning({ id: s.customers.id })
+    if (!found) reject('Customer not found.', 404)
+    await record(tx, id, user, 'Issued a one-time order history code')
+  })
+  return c.json({ code })
+})
 api.post(path + '/suppliers', async (c) => {
   const { id, user } = await access(c, purchase)
   const b = z.object({ name, contact: z.string().trim().max(120) }).parse(await c.req.json())
@@ -635,21 +844,6 @@ api.post(path + '/supplies', async (c) => {
   })
   return c.json({ ok: true }, 201)
 })
-async function move(tx: Tx, id: string, supplyId: string, change: number, reason: string) {
-  const [item] = await tx
-    .update(s.supplies)
-    .set({ stock: sql`${s.supplies.stock}+${change}` })
-    .where(
-      and(
-        eq(s.supplies.restaurantId, id),
-        eq(s.supplies.id, supplyId),
-        sql`${s.supplies.stock}+${change}>=0`,
-      ),
-    )
-    .returning()
-  if (!item) reject('Check item and available stock.')
-  await tx.insert(s.ledger).values({ restaurantId: id, supplyId, change, reason })
-}
 api.post(path + '/stock', async (c) => {
   const { id, user } = await access(c, purchase)
   const b = z
@@ -744,33 +938,134 @@ function visitor(c: Context) {
   }
   return digest(device)
 }
-api.get('/public/restaurants/:id', async (c) => {
-  const id = anyId.parse(c.req.param('id'))
-  const shop = await findShop(db, id)
-  const device = visitor(c)
-  const history = await db
-    .select()
+const guestPath = '/public/restaurants/:id'
+const phoneSchema = z.object({ phone: mobile.refine((v) => !!v) })
+async function customerByPhone(id: string, phone: string) {
+  return (
+    await db
+      .select()
+      .from(s.customers)
+      .where(and(eq(s.customers.restaurantId, id), eq(s.customers.phone, phone)))
+  )[0]
+}
+async function wallet(id: string, person: typeof s.customers.$inferSelect) {
+  const gifts = (await availableGifts(db, id, person.id)).map(({ id, expires }) => ({ id, expires }))
+  return { visits: await visitCount(db, id, person.id), gifts }
+}
+api.post(guestPath + '/wallet', async (c) => {
+  const id = anyId.parse(c.req.param('id')),
+    device = visitor(c)
+  await findShop(db, id)
+  await throttle('wallet:' + device, 60)
+  const { phone } = phoneSchema.parse(await c.req.json())
+  const person = await customerByPhone(id, phone)
+  return c.json(person && trusted(person, device) ? await wallet(id, person) : null)
+})
+api.post(guestPath + '/history', async (c) => {
+  const id = anyId.parse(c.req.param('id')),
+    device = visitor(c)
+  await findShop(db, id)
+  const { phone, code } = phoneSchema
+    .extend({
+      code: z
+        .string()
+        .regex(/^\d{6}$/)
+        .optional(),
+    })
+    .parse(await c.req.json())
+  await throttle('history:' + device, 12)
+  await throttle('history:' + id + digest(phone), 8)
+  const person = await customerByPhone(id, phone)
+  const deny = () => reject('Ask the cashier for a new code and check the number.', 403)
+  if (!person) return deny()
+  if (!trusted(person, device)) {
+    if (!code) return deny()
+    const [ok] = await db
+      .update(s.customers)
+      .set({
+        codeHash: null,
+        codeUntil: null,
+        linkedDevice: device,
+        linkedUntil: new Date(Date.now() + 12 * 3600000),
+      })
+      .where(
+        and(
+          eq(s.customers.id, person.id),
+          eq(s.customers.codeHash, digest(code)),
+          gt(s.customers.codeUntil, new Date()),
+        ),
+      )
+      .returning({ id: s.customers.id })
+    if (!ok) return deny()
+  }
+  setCookie(c, 'tavlo_history_' + id, person.id, { ...flags, maxAge: 43200 })
+  return c.json({ ok: true })
+})
+api.get(guestPath, async (c) => {
+  const id = anyId.parse(c.req.param('id')),
+    shop = await findShop(db, id),
+    device = visitor(c)
+  const selected = getCookie(c, 'tavlo_history_' + id)
+  const [latest] = await db
+    .select({ id: s.orders.customerId })
     .from(s.orders)
     .where(and(eq(s.orders.restaurantId, id), eq(s.orders.device, device)))
     .orderBy(desc(s.orders.number))
-    .limit(50)
-  const customer = history[0]?.customerId
-  const visits = customer ? await visitCount(db, id, customer) : 0
-  const [person] = customer
+    .limit(1)
+  const target = selected && anyId.safeParse(selected).success ? selected : latest?.id
+  const [person] = target
     ? await db
         .select()
         .from(s.customers)
-        .where(and(eq(s.customers.restaurantId, id), eq(s.customers.id, customer)))
+        .where(and(eq(s.customers.restaurantId, id), eq(s.customers.id, target)))
     : []
+  const linked = person && trusted(person, device)
+  const details = linked ? await wallet(id, person) : undefined
+  const before = z.coerce.number().int().positive().max(2147483647).optional().parse(c.req.query('before'))
+  const history = person
+    ? await db
+        .select()
+        .from(s.orders)
+        .where(
+          and(
+            eq(s.orders.restaurantId, id),
+            eq(s.orders.customerId, person.id),
+            linked ? undefined : eq(s.orders.device, device),
+            before ? sql`${s.orders.number} < ${before}` : undefined,
+          ),
+        )
+        .orderBy(desc(s.orders.number))
+        .limit(51)
+    : []
+  const page = {
+    hasOlder: history.length > 50,
+    history: history
+      .slice(0, 50)
+      .map(({ device, customerId, requestId, giftId, usage, additions, ...o }) => ({
+        ...o,
+        deals: ['Completed', 'Served', 'Cancelled'].includes(o.stage) ? [] : o.deals,
+      })),
+  }
+  if (before) return c.json(page)
+  const offers = (await listOffers(db, id)).filter((o) => o.active && o.rule.days.includes(dayInIndia()))
   return c.json({
     restaurant: publicRestaurant(shop),
     ...(await getMenu(db, id, true)),
-    visits,
-    last4: person?.phone.slice(-4) || '',
-    history: history
-      .filter((o) => o.customerId === customer)
-      .map(({ device, customerId, requestId, ...o }) => o),
+    offers,
+    visits: details?.visits ?? 0,
+    wallet: details,
+    linked: !!linked,
+    last4: history.length || linked ? person?.phone.slice(-4) : '',
+    ...page,
   })
+})
+api.post(guestPath + '/orders/:order/items', async (c) => {
+  const id = anyId.parse(c.req.param('id')),
+    device = visitor(c),
+    target = anyId.parse(c.req.param('order'))
+  await throttle('append:' + device, 20)
+  const input = additionInput.parse(await c.req.json())
+  return c.json({ id: await placeOrder(id, input, device, 'Guest', target) })
 })
 api.post('/public/restaurants/:id/orders', async (c) => {
   const id = anyId.parse(c.req.param('id'))
@@ -778,6 +1073,8 @@ api.post('/public/restaurants/:id/orders', async (c) => {
   await throttle('guest:' + device, 20)
   const body = orderInput.parse(await c.req.json())
   await throttle('order:' + id + digest(body.phone), 20)
-  return c.json({ id: await placeOrder(id, body, device, 'Guest') }, 201)
+  const order = await placeOrder(id, body, device, 'Guest')
+  if (getCookie(c, 'tavlo_history_' + id)) deleteCookie(c, 'tavlo_history_' + id, { path: '/' })
+  return c.json({ id: order }, 201)
 })
 export default api

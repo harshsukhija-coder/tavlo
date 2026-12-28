@@ -3,6 +3,8 @@ import { ThemeSwitch } from './shell'
 import { useState, useEffect, useRef } from 'react'
 import {
   ArrowRight,
+  SkipForward,
+  SkipBack,
   ArrowUpRight,
   ChefHat,
   ChevronDown,
@@ -66,13 +68,53 @@ const questions = [
   ],
   [
     'How does the surprise box work?',
-    'After seven paid visits, the eighth order includes a complimentary dish. Owners can change the interval and select which dishes go in the box.',
+    'After seven qualifying visits, guests can use their gift on the next order or save it until expiry. Owners set the number of visits, minimum spend, validity and free dishes.',
   ],
   [
     'Can I try the tools before signing up?',
     'Open the interactive demo to try the training workspace with sample data. Create an account for a separate restaurant backed by the live database.',
   ],
 ]
+function ServicePlayer() {
+  const stages = ['Order received', 'In the kitchen', 'Ready to serve', 'Served', 'Bill paid']
+  const [at, select] = useState(1)
+  function step(n: number) {
+    select((i) => (i + n + stages.length) % stages.length)
+  }
+  return (
+    <div className="pulse-player" role="group" aria-label="Sample order tracker">
+      <div className="pulse-vinyl" aria-hidden="true" />
+      <div className="pulse-sleeve">
+        <span>Table 04</span>
+        <strong>Paneer tikka</strong>
+      </div>
+      <div className="pulse-deck">
+        <div className="pulse-playing">
+          <div className="pulse-eq" aria-hidden="true">
+            {[30, 70, 45, 85, 60].map((n) => (
+              <i key={n} style={{ height: n + '%' }} />
+            ))}
+          </div>
+          <div aria-live="polite">
+            <small>
+              Sample order · {at + 1} / {stages.length}
+            </small>
+            <b>{stages[at]}</b>
+          </div>
+          <button onClick={() => step(-1)} aria-label="Previous order stage">
+            <SkipBack size={17} fill="currentColor" />
+          </button>
+          <button onClick={() => step(1)} aria-label="Next order stage">
+            <SkipForward size={17} fill="currentColor" />
+          </button>
+        </div>
+        <div className="pulse-seek">
+          <i style={{ width: ((at + 1) / stages.length) * 100 + '%' }} />
+        </div>
+      </div>
+    </div>
+  )
+}
 export default function Landing() {
   const [open, set] = useState(false),
     [paused, pause] = useState(false)
@@ -142,9 +184,9 @@ export default function Landing() {
               <h1>
                 Your restaurant,
                 <br />
-                in <em>perfect sync.</em>
+                <em>in perfect sync.</em>
               </h1>
-              <p>From the first QR scan to the final bill, keep your tables, kitchen and team connected.</p>
+              <p>Take orders, run the kitchen and reward regulars from one place.</p>
               <div className="hero-actions">
                 <Button asChild>
                   <a href="/signup">
@@ -165,6 +207,7 @@ export default function Landing() {
                 </a>
               </div>
             </div>
+            <ServicePlayer />
             <div className="stamp-v" aria-hidden="true" />
           </section>
         </div>
@@ -238,6 +281,7 @@ export default function Landing() {
         </section>
         <div className="sitefoot">
           <Mark />
+          <a href="/guide">Action guide</a>
           <a href="/restaurants">Order food</a>
           <a href="/login">Staff sign in</a>
           <a href="/signup">Open a restaurant account</a>

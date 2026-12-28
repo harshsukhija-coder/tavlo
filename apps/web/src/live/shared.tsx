@@ -273,6 +273,7 @@ export function when(date: string) {
   return new Date(date).toLocaleString('en-IN', {
     day: 'numeric',
     month: 'short',
+    year: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
     timeZone: 'Asia/Kolkata',

@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from 'react'
 import {
   ArrowLeft,
+  Tags,
   ShieldCheck,
   BookOpen,
   Boxes,
@@ -42,6 +43,7 @@ import { Purchases, Team, Tenants, SettingsPage, Customers } from './office'
 import { Dashboard } from './overview'
 import { RoleGuide } from './roles'
 import { owners, manage as lead, purchase as buy, billing as cash, prepare, platformOnly } from './access'
+import { Offers } from './offers'
 import { Queue, Tables } from './service'
 type Route = [string, string, LucideIcon, string[]]
 export const routes: Route[] = [
@@ -55,7 +57,8 @@ export const routes: Route[] = [
   ['catalog', 'Global products', UtensilsCrossed, lead],
   ['purchases', 'Purchases', ShoppingBasket, buy],
   ['inventory', 'Inventory', Package, buy],
-  ['customers', 'Customers', Users, lead],
+  ['offers', 'Offers', Tags, lead],
+  ['customers', 'Customers', Users, cash],
   ['rewards', 'Surprise box', Gift, owners],
   ['reports', 'Reports', ChartColumn, lead],
   ['staff', 'Team', Users, owners],
@@ -254,6 +257,7 @@ function Workspace({ start }: { start: string }) {
       </div>
     )
   const table = here === 'pos' ? Number(new URLSearchParams(location.search).get('table')) : 0
+  const appending = here === 'pos' ? new URLSearchParams(location.search).get('append') : null
   const fromTable = Number.isInteger(table) && table > 0 && table <= data.restaurant.tables
   const pages: Record<string, React.ReactNode> = {
     dashboard: <Dashboard />,
@@ -265,6 +269,7 @@ function Workspace({ start }: { start: string }) {
     combos: <Combos />,
     purchases: <Purchases />,
     inventory: <Purchases stock />,
+    offers: <Offers />,
     customers: <Customers />,
     reports: <Dashboard reports />,
     rewards: <Rewards />,
@@ -276,7 +281,9 @@ function Workspace({ start }: { start: string }) {
       <>
         <Head
           title={
-            fromTable ? (
+            appending ? (
+              'Add items'
+            ) : fromTable ? (
               <>
                 New order · <em>Table {table}</em>
               </>
@@ -293,13 +300,16 @@ function Workspace({ start }: { start: string }) {
           </Button>
         </Head>
         <OrderPad
+          key={appending ?? 'pos'}
           book={data}
           after={async (servedTable) => {
             await refresh()
             go(
-              fromTable
-                ? 'tables' + (Number(servedTable) === table ? location.search : '?table=' + servedTable)
-                : 'orders',
+              appending
+                ? 'orders'
+                : fromTable
+                  ? 'tables' + (Number(servedTable) === table ? location.search : '?table=' + servedTable)
+                  : 'orders',
             )
           }}
         />

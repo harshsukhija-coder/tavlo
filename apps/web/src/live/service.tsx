@@ -17,7 +17,7 @@ import {
   SearchX,
 } from 'lucide-react'
 import { useStudio } from './context'
-import { OrderLines, Receipt } from './order'
+import { OrderLines, Receipt, Redeem } from './order'
 import { Button, Field, Head, Save, Sheet, Status, str, money, when, Find, Empty } from './shared'
 import { stages, type Order } from './types'
 
@@ -25,11 +25,13 @@ function active(o: Order) {
   return !['Completed', 'Cancelled'].includes(o.stage)
 }
 function NextStage({ o }: { o: Order }) {
-  const { write, toast } = useStudio(),
+  const { write, toast, profile } = useStudio(),
     [action, set] = useState(''),
     [busy, lock] = useState(false)
   const next = stages[stages.findIndex((s) => s === o.stage) + 1]
   if (!active(o)) return null
+  if (next === 'Served' && profile.user.role === 'kitchen')
+    return <small>Ready for pickup · Cashier marks served</small>
   return (
     <>
       <Button
@@ -91,8 +93,9 @@ function NextStage({ o }: { o: Order }) {
   )
 }
 export function Ticket({ o, kitchen = false }: { o: Order; kitchen?: boolean }) {
-  const { write, data } = useStudio(),
+  const { write, data, go, refresh } = useStudio(),
     [cancel, set] = useState(false)
+  const person = !kitchen && data.customers.find((c) => c.id === o.customerId)
   return (
     <article className="surface-v vstack ticket-v">
       <div className="bill-line">
@@ -104,7 +107,26 @@ export function Ticket({ o, kitchen = false }: { o: Order; kitchen?: boolean }) 
       <small>
         {when(o.created)} · {Math.max(0, Math.round((Date.now() - Date.parse(o.created)) / 60000))} min ago
       </small>
+      {person && (
+        <small>
+          {person.name || 'Guest'} · {person.phone} · {person.visits} visits
+          {person.gifts.length ? ' · Gift available' : ''}
+        </small>
+      )}
+      {person && (
+        <Redeem
+          order={o}
+          restaurant={data.restaurant}
+          expires={person.gifts[0]?.expires}
+          refresh={refresh}
+        />
+      )}
       <OrderLines order={o} />
+      {!kitchen && active(o) && o.stage !== 'Served' && (
+        <Button variant="outline" onClick={() => go('pos?table=' + o.table + '&append=' + o.id)}>
+          Add items
+        </Button>
+      )}
       {!kitchen && (
         <div className="bill-line">
           <b>{o.payment || 'Total'}</b>

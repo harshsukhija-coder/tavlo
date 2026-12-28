@@ -11,8 +11,8 @@ import {
   Sparkles,
   Utensils,
 } from 'lucide-react'
-import { Button, DishPhoto, Status, money, when } from './shared'
-import { OrderLines, Receipt } from './order'
+import { Field, Save, Sheet, request, Button, DishPhoto, Status, money, when } from './shared'
+import { OrderLines, Receipt, Redeem } from './order'
 import { stages, type Order, type Guest } from './types'
 
 export function isLive(o: Order) {
@@ -73,7 +73,7 @@ function Surprise({ order: o }: { order: Order }) {
       localStorage.setItem(key, '1')
     } catch {}
   }
-  const free = o.lines.find((l) => !l.price)
+  const free = o.lines.find((l) => l.gift || (!l.price && !l.offerId))
   return (
     <div className={'reward-stage' + (animate ? ' unwrapped' : '')} aria-live="polite">
       <Sparkles className="stars" size={29} />
@@ -116,9 +116,11 @@ function Progress({ data }: { data: Guest }) {
       <h2>
         {due
           ? 'A gift is waiting below'
-          : next === 1
-            ? 'Your next order earns a gift'
-            : next + ' visits to your surprise'}
+          : data.wallet?.gifts.length
+            ? 'Your gift is ready'
+            : next === 1
+              ? 'One visit to the next cycle'
+              : next + ' visits to your surprise'}
       </h2>
       <div
         className="stamp-grid"
@@ -140,7 +142,16 @@ function Progress({ data }: { data: Guest }) {
       <b>
         {visits} completed {visits === 1 ? 'visit' : 'visits'}
       </b>
-      <p>Use the same mobile number each time. Every {every} visits, a free dish is added to your order.</p>
+      <p>
+        Use the same mobile number. Spend at least {money(r.visitMinimum)} after discounts for a visit.
+        Reward interval · {every} visits.
+      </p>
+      {data.wallet?.gifts.map((g) => (
+        <div key={g.id} className="pulse-callout">
+          <b>Gift available · Minimum {money(r.redeemMinimum)}</b>
+          <p>Redeem in your cart before {when(g.expires)}.</p>
+        </div>
+      ))}
     </section>
   )
 }
@@ -148,18 +159,43 @@ export function GuestHistory({
   data,
   visits,
   placed,
+  load,
+  append,
   menu,
 }: {
   data: Guest
   visits: boolean
   placed: boolean
+  load: () => Promise<void>
+  append: (order: Order) => void
   menu: () => void
 }) {
   const r = data.restaurant
-  const orders = visits ? data.history.filter((o) => o.completed || (o.reward && isLive(o))) : data.history
+  const [archive, select] = useState(false),
+    [link, open] = useState(false)
+  const [older, extend] = useState<Pick<Guest, 'history' | 'hasOlder'>>()
+  const history = older ? [...data.history, ...older.history] : data.history
+  const orders = visits
+    ? history.filter((o) => o.visit || (o.reward && isLive(o)))
+    : history.filter((o) => isLive(o) !== archive)
   return (
     <section className="history-v vstack">
       <h2 className="section-title">{visits ? 'My visits' : 'Your orders'}</h2>
+      {!visits && (
+        <div className="food-filters">
+          {[false, true].map((v) => (
+            <button
+              key={String(v)}
+              aria-pressed={v === archive}
+              className={v === archive ? 'chosen' : ''}
+              onClick={() => select(v)}
+            >
+              {v ? 'Archive' : 'Active'} · {history.filter((o) => isLive(o) !== v).length}
+              {v && (older?.hasOlder ?? data.hasOlder) ? '+' : ''}
+            </button>
+          ))}
+        </div>
+      )}
       {placed && <p role="status">Order placed. Getting your ticket…</p>}
       {visits &&
         (r.rewardOn ? (
@@ -169,12 +205,49 @@ export function GuestHistory({
             {data.visits} completed {data.visits === 1 ? 'visit' : 'visits'}
           </h3>
         ))}
-      <p>
-        {data.last4
-          ? 'Orders on this device · Mobile ending ' + data.last4 + '.'
-          : 'Orders placed on this device appear here.'}{' '}
-        {visits && 'Each paid order counts as one visit.'}
-      </p>
+      <div className="pulse-callout">
+        {!data.linked && data.last4 && (
+          <small>Link this device to see previous visits and redeem saved gifts.</small>
+        )}
+        <p>
+          {data.last4
+            ? (data.linked ? 'Mobile ending ' : 'This device · Mobile ending ') + data.last4
+            : 'Your recent orders appear here.'}
+        </p>
+        <button className="text-link" onClick={() => open(true)}>
+          Find previous orders by mobile <ArrowRight size={16} />
+        </button>
+      </div>
+      {link && (
+        <Sheet
+          title="Find previous orders"
+          description="Use the mobile number from your order. On another device, ask the cashier for a one-time code."
+          close={() => open(false)}
+        >
+          <Save
+            label="View orders"
+            save={async (f) => {
+              await request('/public/restaurants/' + r.id + '/history', {
+                phone: f.get('phone'),
+                code: f.get('code') || undefined,
+              })
+              await load()
+              select(true)
+              open(false)
+            }}
+          >
+            <Field label="Mobile number" type="tel" name="phone" />
+            <Field
+              label="Cashier code (new device)"
+              name="code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              required={false}
+            />
+          </Save>
+        </Sheet>
+      )}
       {orders.map((o) => (
         <article key={o.id} className="surface-v guest-ticket vstack">
           <div className="bill-line">
@@ -188,8 +261,14 @@ export function GuestHistory({
             {o.visit ? ' · Visit ' + o.visit : ''}
           </small>
           {isLive(o) && <Tracker order={o} />}
+          {isLive(o) && o.stage !== 'Served' && (
+            <Button onClick={() => append(o)}>
+              Add items <ArrowRight />
+            </Button>
+          )}
+          <Redeem order={o} restaurant={r} expires={data.wallet?.gifts[0]?.expires} refresh={load} guest />
           {o.reward && o.stage !== 'Cancelled' && <Surprise order={o} />}
-          <OrderLines order={{ ...o, lines: o.lines.filter((l) => l.price !== 0) }} />
+          <OrderLines order={{ ...o, lines: o.lines.filter((l) => l.price !== 0 || !!l.offerId) }} />
           <div className="bill-line">
             <b>
               {o.payment
@@ -203,12 +282,28 @@ export function GuestHistory({
           <Receipt order={o} restaurant={r} />
         </article>
       ))}
+      {(visits || archive) && (older?.hasOlder ?? data.hasOlder) && (
+        <Save
+          label="Load older orders"
+          save={async () => {
+            const prior = await request<Pick<Guest, 'history' | 'hasOlder'>>(
+              '/public/restaurants/' + r.id + '?before=' + history.at(-1)?.number,
+            )
+            extend({ ...prior, history: [...(older?.history ?? []), ...prior.history] })
+          }}
+        />
+      )}
       {!orders.length && !placed && (
         <div className="history-empty">
           <ReceiptText />
-          <h3>{visits ? 'No paid orders here yet' : 'No orders yet'}</h3>
+          <h3>
+            {visits ? 'No paid orders here yet' : archive ? 'No archived orders' : 'No active orders'}
+          </h3>
         </div>
       )}
+      <a className="text-link" href="/guide" target="_blank" rel="noreferrer">
+        Guest ordering guide <ArrowRight size={16} />
+      </a>
       <Button variant="outline" onClick={menu}>
         Back to menu <ArrowRight />
       </Button>

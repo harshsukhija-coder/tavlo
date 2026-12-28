@@ -1,4 +1,6 @@
-# Tavlo product specification
+# Tavlo Pulse product specification
+
+See the [action guide](apps/web/GUIDE.md) for step-by-step instructions.
 
 Tavlo gives each restaurant a menu, a dine-in order queue, purchasing and a loyalty programme. A shared product catalogue lets restaurants start with common dishes and choose their own prices and combos.
 
@@ -11,7 +13,7 @@ Tavlo gives each restaurant a menu, a dine-in order queue, purchasing and a loya
 
 ## Landing page and motion
 
-An original night-sky illustration frames the centered headline with culinary tools and a violet horizon. A canvas draws drifting particles and responds to a pointer or swipe. The example ticket in the service walkthrough cycles through New order, Preparing and Ready to serve. Its data is illustrative and never creates a restaurant order. The landing page, sign-in, staff, guest and training surfaces share a browser appearance preference. Dark is the default. Decorative food images are vegetarian. Product lists and orders retain their actual items.
+The green and charcoal landing page pairs a vegetarian dish with a record sleeve and an interactive sample ticket. A canvas draws drifting particles and responds to a pointer or swipe. The example ticket in the service walkthrough cycles through New order, Preparing and Ready to serve. Its data is illustrative and never creates a restaurant order. The landing page, sign-in, staff, guest and training surfaces share a browser appearance preference. Dark is the default. Decorative food images are vegetarian. Product lists and orders retain their actual items.
 
 The canvas uses a lower particle count on phones and stops its frame loop outside the viewport. A visible pause button freezes ongoing motion. Visitors who prefer reduced motion see a static composition. Registration, sign-in, the demo and guest ordering remain accessible with motion disabled.
 
@@ -24,12 +26,12 @@ A root organization has administrative access across organizations. General orga
 | Root owner | Inspect all restaurants, manage general tenants and global products, perform owner operations |
 | General owner | Manage own restaurants, staff, settings, surprise pool, customer visit counts, menu, orders and purchasing |
 | Manager | Run service, manage menu, view customers and reports, purchase stock and manage restaurant details |
-| Cashier | Take and settle orders, see table and menu availability |
-| Kitchen | Read active tickets and preparation notes, advance preparation. No prices, payments or customer contact data |
+| Cashier | Take orders, serve and settle, view guest visits, issue history codes |
+| Kitchen | Read active tickets and preparation notes, advance preparation through Ready. No serving, prices, payments or customer contact data |
 | Buyer | Manage ingredients, suppliers, purchase orders, returns and stock movements |
-| Guest | Read published menus, place dine-in orders and track their own browser's orders |
+| Guest | Read published menus, place dine-in orders and retrieve history on recognized or staff-linked devices |
 
-The owner-only Roles & privileges page compares two roles using the same role groups as the API. It shows active staff counts, a privilege filter and a differences-only view. Staff roles are predefined. Root access is explained separately.
+The owner-only Roles & privileges page compares two roles using the same role groups as the API. It shows active staff counts, a privilege filter and a differences-only view. Staff roles have predefined access. Owners can reassign staff to non-owner roles in their restaurant. Any reassignment revokes existing sessions. Root access is explained separately.
 
 Sign-up always creates a general organization. Only root can change another organization's status. Disabling an account or tenant must stop access. The API enforces these checks independently of screen visibility.
 
@@ -47,13 +49,19 @@ Guests enter through a table link or the directory. The in-page scanner decodes 
 
 Combo selection presents one group at a time. Guests can change earlier choices, see extra charges and edit or remove a combo in the cart. The server checks the submitted total against its own price calculation and rejects a mismatch. Visible guest pages refresh order status every six seconds and refresh when the page returns to the foreground.
 
+## Offers and product tracking
+
+Restaurant overrides change the menu name, description or image while retaining the global product ID. Optional recipes specify whole base units per serving. Orders, combo selections, freebies and gifts consume ingredients atomically. A cancellation returns the saved quantities. A shortage rejects the entire order or addition.
+
+Managers and owners can schedule a buy-and-get or percentage rule by weekday in Indian Standard Time. Each rule has eligible menu items or the whole menu, a quantity threshold and a minimum pre-discount bill. Free dishes can repeat per qualifying set. The highest percentage saving applies alongside eligible freebies. The API computes discounts in paise.
+
 ## Service and loyalty
 
 1. The guest picks dishes and combo options, adds preparation notes, confirms the table and enters an Indian mobile number. The server recalculates totals and assigns a restaurant order number. A retry with the same submission key cannot create another order.
-2. Staff progress tickets through New, Preparing, Ready and Served. A cashier, manager or owner records an already collected cash, UPI or card payment and completes the order. Cancellation requires a reason. Completed and cancelled tickets stay in history.
-3. One completed order linked to a phone number counts as one visit in that restaurant. Manual staff orders without a phone have no visit. A phone can have one open visit per restaurant. Cancelling releases that visit.
-4. The default interval is eight. When the next visit is due, checkout includes one random available item from the owner's reward pool at zero cost. The interval repeats, so visits 8 and 16 qualify by default. The item is locked to the ticket. If the pool is unavailable, checkout asks staff to resolve it. The owner may change the interval, pool or enabled state for future orders.
-5. Guests see their progress and order status on the ordering browser. A phone number alone cannot retrieve another device's order history. Phone ownership verification and cross-device recovery require an SMS provider.
+2. Guests, cashiers, managers and owners may add items until service. Existing prices and offer rules are preserved. A Ready ticket returns to Preparing for new items. Kitchen staff advance through Ready. Cashiers, managers and owners can mark Served and confirm payment. A cancellation requires a reason.
+3. Name and date of birth are optional with a phone number. Only owners and managers see birthday dates. Customers has a Birthdays today filter. The discounted total must reach the owner's minimum at payment to earn one visit. A phone may have one active order per restaurant.
+4. The default interval of eight issues an expiring gift at visits seven, fifteen and so on. Guests and cashiers choose whether to redeem. Only one available gift can be used per ticket and only when the redemption minimum is met. The server adds a random available dish from the owner's pool.
+5. The guest sees Active and Archive separately. Prior orders are scoped to a restaurant and phone. Linking a new device requires manual phone verification and a one-time cashier code. The original guest device or linked device can view visits and gifts. Guests retain access to tickets placed on their own device.
 6. Guests can open the surprise box to reveal their complimentary item. Once paid, guests and authorized staff can view, print or save a receipt with the restaurant, table, order number, sale time, dishes, amount and payment method.
 
 ## Purchasing

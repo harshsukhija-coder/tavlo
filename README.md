@@ -1,4 +1,8 @@
-# Tavlo
+# Tavlo Pulse
+
+[Action guide for guests and staff](apps/web/GUIDE.md) · [Search the local guide](http://localhost:3000/guide)
+
+The menu, offer, recipe, customer, ticket and gift changes ship in `0003_pulse.sql`. Migrate the target database before deploying. Existing tickets keep their original lines. Recipe tracking starts disabled. The migration preserves a pending surprise for customers one qualifying visit short of their next interval.
 
 Tavlo is a multi-restaurant ordering and operations app built with Next.js, React, shadcn/ui, Hono, Drizzle and PostgreSQL. It uses integer paise for money and Indian Standard Time for reporting.
 
@@ -22,7 +26,7 @@ Owners and managers can open **Global products**, search by name or size, filter
 
 Select up to 100 new items across pages and choose **Review selected** to confirm a batch at suggested prices. Existing entries and local prices stay unchanged. For a custom price use **Add to menu** on an individual item. A root administrator can change global products and choose which products appear on future menus.
 
-Owners can open **Roles & privileges** under Workspace or from Team. Choose any two roles, search a task or turn on **Differences only**. The guide explains fixed privileges. Staff access is managed under **Team**.
+Owners can open **Roles & privileges** under Workspace or from Team. Choose any two roles, search a task or turn on **Differences only**. The guide explains the fixed permissions of each role. Owners can reassign restaurant staff in **Team**. Changing a role revokes that employee's sessions.
 
 ## Guest journey
 
@@ -30,7 +34,7 @@ Owners can open **Roles & privileges** under Workspace or from Team. Choose any 
 
 Guests can open the link from their phone camera or use **Scan table QR** on the [restaurant directory](http://localhost:3000/restaurants). The in-app scanner reads a camera feed or a QR photo on the device. It accepts a known restaurant and a valid table number. For actual diners, open the staff workspace on your HTTPS site before generating QR codes. A code generated at localhost or 127.0.0.1 points back to the scanning device.
 
-**Saved** remembers favorite dishes on this browser. Reloading the same table in the same tab restores the cart without storing the phone number or kitchen note. **Orders** follows the ticket from the kitchen to payment. **My visits** shows paid visits and surprise progress.
+**Saved** remembers favorite dishes on this browser. Reloading the same table in the same tab restores the cart without storing the phone number or kitchen note. **Orders** separates active and archived bills and lets guests add items before service. **My visits** shows qualifying visits, available gifts and expiry.
 
 ## Local setup
 
@@ -56,8 +60,8 @@ For a fresh installation without demo restaurants, supply `TAVLO_ROOT_EMAIL` and
 1. Sign in as the Spice Garden owner. Choose **Menu** to set a restaurant price or availability. **Global products** lets you add other dishes. Only root can edit the shared product definitions. In **Combos**, open **How to build a combo** for a worked example. Set a base price, create a required group, tick its dishes, then add optional groups and extra charges. **Delete** asks for confirmation and leaves existing orders intact.
 2. Under **Surprise box**, select which dishes can be given away and how often. Under **Tables & QR**, filter the floor or search by number. Choose a table to switch between tickets, create an order for that table or show its QR. Previous and next step through the filtered tables.
 3. As a guest, pick a dish or combo and place an order with a mobile number. The guest can edit combo selections in the cart and track the order without a staff account.
-4. Open **Kitchen** in a separate browser profile as kitchen staff. Start the ticket, mark it ready and mark it served. The kitchen sees quantities, dishes, table numbers and notes. An owner, manager or cashier records the collected payment under **Orders**. The guest can now print a receipt.
-5. Each paid order linked to a phone counts once at that restaurant. With the default settings, the eighth order contains one free item from the owner’s selection. Cancelling an order preserves the visit count. A phone can have one open visit at a restaurant.
+4. Open **Kitchen** with a kitchen account. Start the ticket and mark it ready. A cashier, manager or owner marks it served and records payment from **Orders**. The guest can then print a receipt.
+5. Set a minimum visit amount, minimum redemption amount and gift validity under **Surprise box**. The default interval of eight grants a gift after seven qualifying bills. Redeem optionally at checkout or before service. Cancellation restores the gift subject to its original expiry. One mobile number can have one active ticket per restaurant.
 6. Use **Purchases** to add suppliers and **Inventory** to add ingredients in whole base units. Create a purchase order, record a receipt and check the stock movements. Returns reverse the original quantities if stock is sufficient.
 
 The [training area](docs/training.md) is a separate browser-only sandbox with a simulated shift. Its accounts, PINs, sample sales and integrations do not grant access to PostgreSQL records.
@@ -74,7 +78,7 @@ The [training area](docs/training.md) is a separate browser-only sandbox with a 
 | `apps/web/app/api/[[...route]]/route.ts` | Next.js Node handler for Hono under `/api` |
 | `apps/web/app/training` | Standalone training entry points |
 
-Hono runs in the same process and origin as the app. Send JSON on writes. The client uses HTTP-only cookies for staff sessions and guest history. Individual restaurants are scoped by the API with user and organization checks. Direct database access is privileged.
+Hono runs in the same process and origin as the app. Send JSON on writes, or multipart `fields` (JSON) and `image` (file) for a product or menu photo. The client uses HTTP-only cookies for staff sessions and guest history. Individual restaurants are scoped by the API with user and organization checks. Direct database access is privileged.
 
 | Endpoint under `/api` | Use |
 | --- | --- |
@@ -85,10 +89,14 @@ Hono runs in the same process and origin as the app. Send JSON on writes. The cl
 | `POST /restaurants/{id}/menu/batch` | Owner or manager sends `ids` for up to 100 active products. Returns `added` and skips existing entries. |
 | `POST /restaurants`, `PATCH /restaurants/{id}` | Add a location or update settings including rewards |
 | `GET /restaurants/{id}/workspace` | Role-specific restaurant data |
-| `PUT /restaurants/{id}/menu`, `PUT /restaurants/{id}/combos` | Local prices, availability and bundles |
+| `PUT /restaurants/{id}/menu`, `PUT /restaurants/{id}/combos` | Local prices, display overrides, availability, tracked ingredient recipes and bundles |
 | `DELETE /restaurants/{id}/combos/{combo}` | Remove a restaurant combo with an audit entry |
-| `POST /restaurants/{id}/staff`, `PATCH /restaurants/{id}/staff/{user}` | Add or disable a team member |
+| `POST /restaurants/{id}/staff`, `PATCH /restaurants/{id}/staff/{user}` | Add staff, change a role or enable and disable access |
 | `POST /restaurants/{id}/orders`, `PATCH /restaurants/{id}/orders/{order}` | Counter orders, preparation, settlement and cancellation |
+| `POST /restaurants/{id}/orders/{order}/items`, `POST /public/restaurants/{id}/orders/{order}/items` | Append items or request a gift on an open ticket. Include a fresh request ID for each change. Reuse it on retries. |
+| `PUT /restaurants/{id}/offers`, `DELETE /restaurants/{id}/offers/{offer}` | Managers and owners create, update, pause or delete weekday promotions. |
+| `POST /restaurants/{id}/customers/{customer}/code` | A cashier, manager or owner issues a one-time code to a verified guest. |
+| `POST /public/restaurants/{id}/history`, `POST /public/restaurants/{id}/wallet` | Link a phone with a one-time code on a new device or check eligibility on a recognized one. Fetch older orders using `GET /public/restaurants/{id}?before={number}`. |
 | `POST /restaurants/{id}/{suppliers,supplies,purchases,stock}`, `PATCH /restaurants/{id}/purchases/{purchase}` | Purchasing and stock changes |
 | `GET /public/restaurants`, `GET /public/restaurants/{id}`, `POST /public/restaurants/{id}/orders` | Guest directory, menu, visits and checkout |
 
@@ -132,8 +140,8 @@ pnpm storage:sync
 
 The seed creates a root account and the global catalogue. It does not reset an existing password. Sign in and choose **Organizations → Add tenant** to create the first restaurant. Apply future migrations separately before releasing code that needs them. The server uses shared PostgreSQL rate limits and enforces roles in Hono. The application tables have row-level security enabled for direct Supabase clients.
 
-The storage sync converts and verifies the built-in photo sheets and 16 dish photos. Root administrators can attach a JPG, PNG or WebP up to 4 MB and 20 megapixels in **Global products**. The API crops each photo to a 640 × 640 WebP under a new key. Only the catalogue images are delivered publicly through `/media/products/{image}`. Vercel caches these files at the edge. Earlier images stay available to existing orders.
+The storage sync converts and verifies the built-in photo sheets and 16 dish photos. Root administrators can attach a JPG, PNG or WebP up to 4 MB and 20 megapixels in **Global products**. The API crops each photo to a 640 × 640 WebP under a new key. Restaurant-specific uploads keep the original product link. With no S3 bucket configured, development stores uploaded WebP bytes in PostgreSQL. Only product images are delivered publicly through `/media/products/{image}`. Vercel caches these files at the edge. Earlier images stay available to existing orders.
 
 Review access controls, retention and database backups before commercial use.
 
-The connected app requires a network connection. Staff confirm payments collected externally. Receipts are order summaries. A payment gateway, fiscal invoicing and phone ownership verification are outside this implementation. Guest order history is tied to a browser cookie. A number is used for loyalty across orders but remains unverified, so enable SMS verification before using rewards at commercial scale.
+The connected app requires a network connection. Staff confirm payments collected externally. Receipts are order summaries. A payment gateway, fiscal invoicing and automated SMS verification are outside this implementation. The original guest browser is recognized by a cookie. On a new device, staff must verify the phone manually before issuing a one-time code. The code expires in ten minutes and grants twelve hours of access to that customer's restaurant history.

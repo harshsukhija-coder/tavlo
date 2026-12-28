@@ -17,36 +17,33 @@
 }
 :root {
   --face: 'DM Sans Variable', sans-serif;
-  --display: 'Fraunces Variable', Georgia, serif;
-  --ink: #faf9ff;
-  --fog: #c6c3d9;
-  --rule: #ccc4ff30;
+  --display: var(--face);
+  --ink: #f7faf8;
+  --fog: #bbc5c0;
+  --rule: #e6fff61f;
   --film: #ffffff09;
-  --void: #060713;
-  --flare: #bda4ff;
-  --nav: #101125f5;
-  --sun: #ffb07b;
-  --primary: var(--ink);
-  --panel: linear-gradient(120deg, #9273ef0c, transparent), var(--film);
-  --panel-radius: 26px;
-  --violet-tint: #9b72ed18;
+  --void: #090b0a;
+  --flare: #53e98a;
+  --nav: #101312fa;
+  --sun: #ffb074;
+  --primary: var(--flare);
+  --panel: linear-gradient(110deg, #95ffc005, transparent), #161a18eb;
+  --panel-radius: 18px;
+  --violet-tint: color-mix(in srgb, var(--flare) 10%, transparent);
   --peach-tint: #ff945b1a;
-  --sky:
-    radial-gradient(ellipse 60% 42% at 88% 20%, #493c8528, transparent),
-    radial-gradient(ellipse 48% 58% at 20% 100%, #43298616, transparent), var(--void);
+  --sky: radial-gradient(ellipse 90% 540px at 72% -18%, #185e3b78, transparent), var(--void);
 }
 :root.pearl {
-  --ink: #211c36;
-  --fog: #5b536b;
-  --rule: #3d296828;
-  --film: #ffffff75;
-  --void: #faf7f4;
-  --flare: #653caa;
-  --nav: #fffbfffa;
-  --sun: #aa410f;
-  --sky:
-    radial-gradient(ellipse 65% 68% at 85% 0%, #eae0ff, transparent),
-    radial-gradient(ellipse 50% 60% at 10% 100%, #ffebe3, transparent), var(--void);
+  --ink: #111f19;
+  --fog: #46574e;
+  --rule: #0e3c291f;
+  --film: #ffffffb3;
+  --void: #f2f6f2;
+  --flare: #076e39;
+  --nav: #fffffffa;
+  --sun: #a63c0c;
+  --panel: #ffffffd9;
+  --sky: radial-gradient(ellipse 80% 600px at 65% 0%, #cff7dd, transparent), var(--void);
 }
 body {
   font-family: var(--face);
@@ -252,7 +249,7 @@ button:disabled {
   padding: 0 16px;
 }
 .lobby [data-slot='button']:hover {
-  box-shadow: 0 0 27px #9166f566;
+  box-shadow: 0 0 27px #39cb8066;
   transform: translateY(-2px);
 }
 .intro-v {
@@ -439,7 +436,7 @@ button:disabled {
   gap: 30px;
   grid-template-columns: 1fr 1fr;
   align-items: center;
-  background: radial-gradient(ellipse at 20% 110%, #8356ea4d, transparent 70%), var(--film);
+  background: radial-gradient(ellipse at 20% 110%, #39cb804d, transparent 70%), var(--film);
   padding: clamp(30px, 5vw, 80px);
 }
 .how-v > div:first-child {

@@ -1,11 +1,14 @@
 'use client'
 import { Choice } from './choice'
-import { useState } from 'react'
+import { normalizePhone, priceTicket, todaysDeals, istDate } from './pricing'
+import type { Order, Wallet, Line } from './types'
+import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, Minus, Plus, ShoppingBag, Pencil, Trash2 } from 'lucide-react'
 import { Button, DishPhoto, Field, money, request, Save, Sheet } from './shared'
 import { availableCombo, selectionLine, type Combo, type Selection, type State } from './types'
 
-export type Book = Pick<State, 'restaurant' | 'menu' | 'combos'>
+export type Book = Pick<State, 'restaurant' | 'menu' | 'combos' | 'offers'> &
+  Partial<Pick<State, 'customers' | 'orders'>> & { history?: Order[]; wallet?: Wallet }
 
 export function Counter({ qty, set, max = 50 }: { qty: number; set: (v: number) => void; max?: number }) {
   return (
@@ -22,7 +25,7 @@ export function Counter({ qty, set, max = 50 }: { qty: number; set: (v: number) 
 }
 
 // randomUUID requires a secure context, unlike getRandomValues on a local network.
-function requestId() {
+export function requestId() {
   if (crypto.randomUUID) return crypto.randomUUID()
   const bytes = crypto.getRandomValues(new Uint8Array(16))
   bytes[6] = (bytes[6] & 15) | 64
@@ -66,6 +69,42 @@ export function useBasket(book: Book, guest: boolean, after: (table: string) => 
   const [phone, setPhone] = useState(''),
     [note, comment] = useState(''),
     [saving, lock] = useState(false)
+  const [target, targetOrder] = useState(() =>
+    guest ? '' : new URLSearchParams(location.search).get('append') || '',
+  )
+  const current = (book.history ?? book.orders)?.find((o) => o.id === target)
+  const closed = !!target && (!current || !['New', 'Preparing', 'Ready'].includes(current.stage))
+  const [redeem, claim] = useState(false)
+  const [lookup, found] = useState<{ number: string; wallet: Wallet | null }>()
+  const mobile = normalizePhone(phone)
+  const customer = book.customers?.find((c) => (current ? c.id === current.customerId : c.phone === mobile))
+  useEffect(() => {
+    if (!guest || !cart || target || !/^[6-9]\d{9}$/.test(mobile)) return
+    const cancel = new AbortController()
+    const timer = setTimeout(
+      () =>
+        request<Wallet | null>(
+          '/public/restaurants/' + r.id + '/wallet',
+          { phone: mobile },
+          'POST',
+          cancel.signal,
+        )
+          .then((wallet) => found({ number: mobile, wallet }))
+          .catch(() => {}),
+      200,
+    )
+    return () => {
+      clearTimeout(timer)
+      cancel.abort()
+    }
+  }, [guest, cart, target, mobile, r.id])
+  const wallet = guest
+    ? target
+      ? book.wallet
+      : lookup?.number === mobile
+        ? lookup.wallet
+        : null
+    : customer
   const { items } = draft
   const dishes = book.menu.filter((d) => d.available && d.active)
   const combos = book.combos.filter((c) => availableCombo(c, dishes))
@@ -76,7 +115,14 @@ export function useBasket(book: Book, guest: boolean, after: (table: string) => 
       return null
     }
   })
-  const total = lines.reduce((n, l) => n + (l ? l.price * l.qty : 0), 0)
+  const pricing = priceTicket(
+    [...(current?.lines.filter((l) => l.price > 0) ?? []), ...lines.filter((l): l is Line => !!l)],
+    current?.deals ?? todaysDeals(book.offers),
+    dishes,
+    current?.lines,
+  )
+  const { total } = pricing
+  const canRedeem = !!(r.rewardOn && !current?.reward && wallet?.gifts.length && total >= r.redeemMinimum)
   const quantity = items.reduce((n, i) => n + i.qty, 0)
   function commit(items: Selection[], destination = table) {
     const next = { items, id: requestId() }
@@ -114,21 +160,39 @@ export function useBasket(book: Book, guest: boolean, after: (table: string) => 
   function pick(combo: Combo, index?: number) {
     edit({ combo, index })
   }
-  async function order() {
+  function append(o?: Order) {
+    targetOrder(o?.id ?? '')
+    if (o) move(String(o.table))
+    claim(false)
+  }
+  async function order(fields: FormData) {
+    if (closed) throw Error('This ticket has closed. Start a new order.')
     lock(true)
     try {
-      await request((guest ? '/public' : '') + '/restaurants/' + r.id + '/orders', {
-        table: Number(table),
-        phone,
-        note,
-        items,
-        requestId: draft.id,
-        expectedTotal: total,
-      })
+      await request(
+        (guest ? '/public' : '') +
+          '/restaurants/' +
+          r.id +
+          '/orders' +
+          (target ? '/' + target + '/items' : ''),
+        {
+          table: current?.table ?? Number(table),
+          phone: target ? '' : phone,
+          name: target ? undefined : String(fields.get('name') || '').trim() || undefined,
+          dob: target ? undefined : fields.get('dob') || undefined,
+          redeem: canRedeem && redeem,
+          note,
+          items,
+          requestId: draft.id,
+          expectedTotal: total,
+        },
+      )
       commit([])
       open(false)
       comment('')
       setPhone('')
+      targetOrder('')
+      claim(false)
       await after(table)
     } finally {
       lock(false)
@@ -136,6 +200,15 @@ export function useBasket(book: Book, guest: boolean, after: (table: string) => 
   }
   return {
     book,
+    pricing,
+    append,
+    current,
+    target,
+    closed,
+    redeem,
+    claim,
+    canRedeem,
+    wallet,
     guest,
     items,
     dishes,
@@ -148,7 +221,10 @@ export function useBasket(book: Book, guest: boolean, after: (table: string) => 
     editor,
     edit,
     phone,
-    setPhone,
+    setPhone: (v: string) => {
+      setPhone(v)
+      claim(false)
+    },
     note,
     comment,
     saving,
@@ -171,7 +247,7 @@ export function TableField({ basket: b }: { basket: Basket }) {
         aria-label="Table"
         required
         value={b.table}
-        disabled={b.saving}
+        disabled={b.saving || !!b.target}
         onValueChange={(v) => b.move(v)}
       >
         <option value="">Select table</option>
@@ -369,12 +445,18 @@ export function BasketControls({ basket: b }: { basket: Basket }) {
       {b.cart && (
         <Sheet
           className="order-review"
-          title="Your order"
+          title={b.target ? 'Add to #' + (b.current?.number ?? '…') : 'Your order'}
           description={r.name + ' · Dine-in'}
           close={() => {
             if (!b.saving) b.open(false)
           }}
         >
+          {b.current && (
+            <p>
+              Table {b.current.table} · Previous total {money(b.current.total)}. Only the additions below go
+              to the kitchen.
+            </p>
+          )}
           <fieldset disabled={b.saving} className="line-stack">
             {b.lines.map((l, i) => {
               const combo = b.combos.find((c) => c.id === l?.id)
@@ -408,21 +490,75 @@ export function BasketControls({ basket: b }: { basket: Basket }) {
             })}
           </fieldset>
           <Save
-            label={'Place order · ' + money(b.total)}
-            disabled={!r.open || !b.table || !b.items.length || b.lines.includes(null)}
+            label={(b.target ? 'Add items · New total ' : 'Place order · ') + money(b.total)}
+            disabled={b.closed || !r.open || !b.table || !b.items.length || b.lines.includes(null)}
             save={b.order}
           >
-            <TableField basket={b} />
-            <Field
-              label={'Mobile number' + (b.guest ? '' : ' (optional)')}
-              type="tel"
-              placeholder="10-digit mobile number"
-              autoComplete="tel"
-              required={b.guest}
-              value={b.phone}
-              disabled={b.saving}
-              onChange={(e) => b.setPhone(e.target.value)}
-            />
+            {b.closed && (
+              <p className="problem">This order can no longer be changed. Start a new ticket.</p>
+            )}
+            {!b.target && (
+              <>
+                <TableField basket={b} />
+                <Field
+                  label={'Mobile number' + (b.guest ? '' : ' (optional)')}
+                  type="tel"
+                  placeholder="10-digit mobile number"
+                  autoComplete="tel"
+                  required={b.guest}
+                  value={b.phone}
+                  disabled={b.saving}
+                  onChange={(e) => b.setPhone(e.target.value)}
+                />
+                <div className="pulse-pair">
+                  <Field
+                    label="Name (optional)"
+                    name="name"
+                    required={false}
+                    maxLength={100}
+                    disabled={!b.phone}
+                    autoComplete="name"
+                  />
+                  <Field
+                    label="Date of birth (optional)"
+                    name="dob"
+                    required={false}
+                    type="date"
+                    min="1900-01-01"
+                    max={istDate()}
+                    disabled={!b.phone}
+                  />
+                </div>
+                {!b.phone && !b.guest && (
+                  <small>Add a mobile number to record visits and customer details.</small>
+                )}
+              </>
+            )}
+            {b.wallet && (
+              <div className="pulse-callout">
+                <strong>{b.wallet.visits} qualifying visits</strong>
+                {r.rewardOn && !!b.wallet.gifts.length && !b.current?.reward && (
+                  <>
+                    <label className="pulse-check">
+                      <input
+                        type="checkbox"
+                        checked={b.redeem && b.canRedeem}
+                        disabled={!b.canRedeem}
+                        onChange={(e) => b.claim(e.target.checked)}
+                      />{' '}
+                      Redeem surprise gift
+                    </label>
+                    <small>
+                      Expires{' '}
+                      {new Date(b.wallet.gifts[0].expires).toLocaleString('en-IN', {
+                        timeZone: 'Asia/Kolkata',
+                      })}{' '}
+                      IST · Minimum {money(r.redeemMinimum)}
+                    </small>
+                  </>
+                )}
+              </div>
+            )}
             <Field
               label="Kitchen note (optional)"
               placeholder="Any special requests?"
@@ -432,6 +568,25 @@ export function BasketControls({ basket: b }: { basket: Basket }) {
               disabled={b.saving}
               onChange={(e) => b.comment(e.target.value)}
             />
+            {b.pricing.bonus.map((l) => (
+              <div className="bill-line" key={l.offerId}>
+                <strong>
+                  {l.qty} × {l.name}
+                </strong>
+                <span>{l.choices[0]}</span>
+              </div>
+            ))}
+            {b.pricing.discount > 0 && (
+              <div className="bill-line">
+                <strong>{b.pricing.promotion}</strong>
+                <b>−{money(b.pricing.discount)}</b>
+              </div>
+            )}
+            {(b.current?.visitMinimum ?? r.visitMinimum) > 0 && (
+              <small>
+                Minimum for a visit · {money(b.current?.visitMinimum ?? r.visitMinimum)} after discounts
+              </small>
+            )}
             <div className="bill-line">
               <strong>Total · pay at restaurant</strong>
               <b>{money(b.total)}</b>

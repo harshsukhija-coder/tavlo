@@ -20,6 +20,7 @@ import { ThemeSwitch } from './shell'
 import { useMenuWindow, Button, DishPhoto, Empty, Find, Loading, Sheet, request, money } from './shared'
 import { BasketControls, Counter, TableField, useBasket } from './basket'
 import type { Guest, Dish, Combo } from './types'
+import { OfferStrip } from './offers'
 import { GuestHistory, isLive } from './guest-history'
 
 const destinations = [
@@ -211,7 +212,7 @@ function DiningRoom({ data, error, load }: { data: Guest; error: string; load: (
             {r.city} <i /> {r.open ? 'Open' : 'Closed'}
           </small>
         </div>
-        <button className="table-chip" onClick={() => show(true)}>
+        <button disabled={!!basket.target} className="table-chip" onClick={() => show(true)}>
           <Armchair size={17} />
           {table ? 'Table ' + table : 'Set table'}
           <ChevronDown size={14} />
@@ -242,9 +243,15 @@ function DiningRoom({ data, error, load }: { data: Guest; error: string; load: (
         {tab === 'orders' || tab === 'visits' ? (
           <TabsContent value={tab} key={tab}>
             <GuestHistory
+              key={data.history[0]?.id ?? 'none'}
               data={data}
               visits={tab === 'visits'}
               placed={placed}
+              load={load}
+              append={(o) => {
+                basket.append(o)
+                change('menu')
+              }}
               menu={() => change('menu')}
             />
           </TabsContent>
@@ -252,7 +259,20 @@ function DiningRoom({ data, error, load }: { data: Guest; error: string; load: (
           <TabsContent value={tab} key={tab}>
             {savedOnly && <h2 className="section-title">Saved dishes</h2>}
             {!r.open && <p className="problem">Orders are paused at this restaurant.</p>}
-            {active && (
+            {basket.target && (
+              <div className="pulse-callout bill-line">
+                <strong>
+                  {basket.closed
+                    ? 'Order closed'
+                    : 'Adding to #' + basket.current?.number + ' · Table ' + table}
+                </strong>
+                <button className="text-link" onClick={() => basket.append()}>
+                  New order
+                </button>
+              </div>
+            )}
+            {!basket.target && !savedOnly && <OfferStrip book={data} />}
+            {active && !basket.target && (
               <button className="track-link" onClick={() => change('orders')}>
                 <i />
                 Order #{active.number} · {active.stage}
@@ -309,7 +329,7 @@ function DiningRoom({ data, error, load }: { data: Guest; error: string; load: (
                       <Gift size={16} />
                       {surprise
                         ? 'Free dish'
-                        : data.visits % r.rewardEvery === r.rewardEvery - 1
+                        : data.wallet?.gifts.length
                           ? 'Gift due'
                           : (data.visits % r.rewardEvery) + ' / ' + r.rewardEvery + ' visits'}
                       <ChevronRight size={15} />

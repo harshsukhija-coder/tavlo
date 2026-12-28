@@ -33,7 +33,17 @@ test('PostgreSQL restaurant lifecycle', async (t) => {
         assert.fail(
           method + ' ' + path + ' returned ' + response.status + ' ' + JSON.stringify(value).slice(0, 150),
         )
-      cookie = response.headers.get('set-cookie')?.split(';')[0] ?? cookie
+      const jar = new Map(
+        cookie
+          .split('; ')
+          .filter(Boolean)
+          .map((pair) => [pair.split('=')[0], pair]),
+      )
+      for (const header of response.headers.getSetCookie()) {
+        const pair = header.split(';')[0]
+        jar.set(pair.split('=')[0], pair)
+      }
+      cookie = [...jar.values()].join('; ')
       return value as T
     }
   }
@@ -236,7 +246,7 @@ test('PostgreSQL restaurant lifecycle', async (t) => {
     await owner(path, { rewardEvery: 8, rewardItems: [product.id], rewardOn: true }, 'PATCH')
     await guest(publicPath + '/orders', { ...order(), phone: '' }, 'POST', 400)
     for (let visit = 1; visit <= 16; visit++) {
-      const body = order()
+      const body = { ...order(), phone: '9000012346', redeem: visit % 8 === 0 }
       const place = () => guest<{ id: string }>(publicPath + '/orders', body)
       const [{ id }, retry] = await Promise.all([place(), visit === 1 ? place() : undefined])
       if (retry) assert.equal(retry.id, id)
@@ -251,7 +261,7 @@ test('PostgreSQL restaurant lifecycle', async (t) => {
       }
       const ticket = path + '/orders/' + id
       if (visit === 1) {
-        await guest(publicPath + '/orders', order(), 'POST', 409)
+        await guest(publicPath + '/orders', { ...order(), phone: body.phone }, 'POST', 409)
         const k = await kitchen<State>(path + '/workspace')
         assert.equal(k.orders.length, 1)
         assert.equal(k.menu.length, 0)
@@ -263,7 +273,9 @@ test('PostgreSQL restaurant lifecycle', async (t) => {
         await kitchen(ticket, { stage: 'Completed', payment: 'Cash' }, 'PATCH', 403)
         await owner(ticket, { stage: 'Completed', payment: 'Cash' }, 'PATCH', 409)
       }
-      for (const stage of ['Preparing', 'Ready', 'Served']) await kitchen(ticket, { stage }, 'PATCH')
+      for (const stage of ['Preparing', 'Ready']) await kitchen(ticket, { stage }, 'PATCH')
+      await kitchen(ticket, { stage: 'Served' }, 'PATCH', 403)
+      await owner(ticket, { stage: 'Served' }, 'PATCH')
       await owner(ticket, { stage: 'Completed', payment: 'UPI' }, 'PATCH')
       await owner(ticket, { stage: 'Completed', payment: 'UPI' }, 'PATCH')
       assert.equal((await view()).visits, visit)
@@ -293,6 +305,137 @@ test('PostgreSQL restaurant lifecycle', async (t) => {
     }
     assert.equal((await state()).ledger.length, 2)
   })
+  await t.test(
+    'local recipes, weekday offers, additions, reservation rollback and locked service',
+    async () => {
+      const supply = (await state()).supplies[0].id
+      const menu = {
+        productId: product.id,
+        price: 18000,
+        localName: 'Local recipe',
+        localDescription: 'Special',
+        localPhoto: 3,
+        available: true,
+        track: true,
+        recipe: [{ id: supply, qty: 2 }],
+      }
+      await owner(path + '/menu', menu, 'PUT')
+      const local = (await view()).menu.find((p) => p.id === product.id)!
+      assert.equal(local.name, 'Local recipe')
+      assert.equal(local.photo, 3)
+      assert.equal(local.recipe, undefined)
+      await other('/restaurants/' + otherId + '/menu', menu, 'PUT', 400)
+      const rule = {
+        days: [0, 1, 2, 3, 4, 5, 6],
+        percent: 20,
+        quantity: 2,
+        items: [product.id],
+        minimum: 30000,
+        kind: 'free',
+        freeId: product.id,
+        freeQty: 1,
+        repeat: true,
+      }
+      for (const kind of ['free', 'percent'])
+        await owner(
+          path + '/offers',
+          { name: 'Deal ' + kind, active: true, rule: { ...rule, kind } },
+          'PUT',
+        )
+      const orderBody = { ...order(), phone: '', expectedTotal: 18000 }
+      await owner(path + '/orders', orderBody, 'POST', 409)
+      await owner(path + '/stock', { id: supply, change: 10, reason: 'Restock' })
+      const ticket = path + '/orders/' + (await owner<{ id: string }>(path + '/orders', orderBody)).id
+      for (const stage of ['Preparing', 'Ready']) await owner(ticket, { stage }, 'PATCH')
+      const more = { ...orderBody, requestId: randomUUID(), expectedTotal: 28800 }
+      await kitchen(ticket + '/items', more, 'POST', 403)
+      await client()('/public' + ticket + '/items', more, 'POST', 404)
+      await Promise.all([owner(ticket + '/items', more), owner(ticket + '/items', more)])
+      const result = await state()
+      assert.equal(result.orders[0].stage, 'Preparing')
+      assert.equal(result.orders[0].lines.length, 3)
+      assert.equal(result.orders[0].discount, 7200)
+      assert.equal(result.supplies[0].stock, 4)
+      await owner(ticket, { stage: 'Ready' }, 'PATCH')
+      await owner(ticket, { stage: 'Served' }, 'PATCH')
+      await owner(ticket + '/items', { ...more, requestId: randomUUID() }, 'POST', 409)
+      await owner(path + '/menu', { ...menu, track: false, recipe: [] }, 'PUT')
+      await owner(ticket, { stage: 'Cancelled', reason: 'Test return' }, 'PATCH')
+      assert.equal((await state()).supplies[0].stock, 10)
+      for (const o of (await state()).offers) await owner(path + '/offers/' + o.id, {}, 'DELETE')
+    },
+  )
+  await t.test(
+    'minimum visit, saved and expired gifts, phone history, cashier access and reassignment',
+    async () => {
+      const phone = '9123456790',
+        session = client(),
+        another = client()
+      await session(publicPath)
+      await owner(path, { rewardEvery: 2, visitMinimum: 20000, redeemMinimum: 30000, giftDays: 1 }, 'PATCH')
+      const make = (qty: number, redeem = false) => ({
+        ...order(),
+        items: [{ ...dish, qty }],
+        phone,
+        name: 'Sam',
+        dob: '1995-12-10',
+        redeem,
+      })
+      const create = async (qty: number, redeem = false) =>
+        path + '/orders/' + (await session<{ id: string }>(publicPath + '/orders', make(qty, redeem))).id
+      const pay = async (ticket: string) => {
+        for (const stage of ['Preparing', 'Ready', 'Served', 'Completed'])
+          await owner(ticket, { stage, payment: 'Cash' }, 'PATCH')
+      }
+      await pay(await create(1))
+      assert.equal((await session<Guest>(publicPath)).visits, 0)
+      const target = await create(1)
+      await session('/public' + target + '/items', { ...make(1), phone: '' })
+      await pay(target)
+      await session(publicPath + '/orders', make(1, true), 'POST', 409)
+      await pay(await create(2))
+      assert.equal((await session<Guest>(publicPath)).wallet?.gifts.length, 1)
+      const cashier = client(),
+        email = sid + '@cashier.test'
+      await owner(path + '/staff', { email, password, name: 'Agent', role: 'cashier' })
+      await cashier('/login', { email, password })
+      const people = await cashier<State>(path + '/workspace')
+      const person = people.customers.find((p) => p.phone === phone)!
+      assert.equal(person.visits, 2)
+      assert.equal(person.name, 'Sam')
+      assert.equal(person.dob, null)
+      assert.equal((await state()).customers.find((c) => c.id === person.id)?.dob, '1995-12-10')
+      await cashier(path, { visitMinimum: 0 }, 'PATCH', 403)
+      const { code } = await cashier<{ code: string }>(path + '/customers/' + person.id + '/code', {})
+      await another(publicPath)
+      await another(publicPath + '/history', { phone }, 'POST', 403)
+      assert.equal((await another<Guest>(publicPath)).history.length, 0)
+      await another(publicPath + '/history', { phone, code })
+      assert.equal((await another<Guest>(publicPath)).history.length, 3)
+      await client()(publicPath + '/history', { phone, code }, 'POST', 403)
+      const ticket = await create(2)
+      const apply = { table: 2, requestId: randomUUID(), redeem: true, expectedTotal: 36000 }
+      await cashier(ticket + '/items', apply)
+      await cashier(ticket + '/items', apply)
+      assert.equal((await state()).orders[0].lines.filter((l) => l.gift).length, 1)
+      await cashier(ticket + '/items', { ...apply, requestId: randomUUID() }, 'POST', 409)
+      for (const stage of ['Preparing', 'Ready', 'Served']) await cashier(ticket, { stage }, 'PATCH')
+      await session('/public' + ticket + '/items', { ...make(1), phone: '' }, 'POST', 409)
+      assert.equal((await session<Guest>(publicPath)).wallet?.gifts.length, 0)
+      await cashier(ticket, { stage: 'Cancelled', reason: 'Guest changed mind' }, 'PATCH')
+      assert.equal((await session<Guest>(publicPath)).wallet?.gifts.length, 1)
+      const { gifts } = await import('../server/schema')
+      await db
+        .update(gifts)
+        .set({ expires: new Date(0) })
+        .where(eq(gifts.customerId, person.id))
+      await session(publicPath + '/orders', make(2, true), 'POST', 409)
+      const staff = (await state()).staff.find((s) => s.email === email)!
+      await owner(path + '/staff/' + staff.id, { role: 'owner' }, 'PATCH', 400)
+      await owner(path + '/staff/' + staff.id, { role: 'kitchen' }, 'PATCH')
+      await cashier(path + '/workspace', undefined, 'GET', 401)
+    },
+  )
   await t.test('suspended organization loses staff access and public visibility', async () => {
     await root('/organizations/' + profile.user.orgId, { active: false }, 'PATCH')
     await owner('/me', undefined, 'GET', 401)

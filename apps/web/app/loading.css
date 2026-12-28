@@ -63,7 +63,7 @@
   height: 13px;
   border-radius: 24px;
   background:
-    linear-gradient(110deg, transparent 36%, #ad92fe26 50%, transparent 64%) 150% 0/300% 100%,
+    linear-gradient(110deg, transparent 36%, #39cb8026 50%, transparent 64%) 150% 0/300% 100%,
     var(--violet-tint);
 }
 .wait-tools i:first-child {
@@ -133,7 +133,7 @@
   border-radius: 30px;
   border: 1px solid var(--rule);
   background:
-    radial-gradient(ellipse at 55% -35%, #8356ea48, transparent 73%),
+    radial-gradient(ellipse at 55% -35%, #39cb8048, transparent 73%),
     color-mix(in srgb, var(--void) 89%, transparent);
   -webkit-backdrop-filter: blur(28px);
   backdrop-filter: blur(28px);

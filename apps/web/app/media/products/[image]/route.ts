@@ -1,11 +1,24 @@
 import { productImageName, readImage } from '@/server/storage'
+import { db } from '@/server/db'
+import { productPhotos } from '@/server/schema'
+import { eq } from 'drizzle-orm'
 export const runtime = 'nodejs'
 
 export async function GET(_request: Request, { params }: { params: Promise<{ image: string }> }) {
   const { image } = await params
-  if (!process.env.TAVLO_S3_BUCKET || !productImageName(image)) return new Response(null, { status: 404 })
+  if (!productImageName(image)) return new Response(null, { status: 404 })
   try {
-    const data = await readImage(image)
+    let data
+    if (process.env.TAVLO_S3_BUCKET) data = await readImage(image)
+    else {
+      const id = Number(image.split('.')[0])
+      if (!Number.isInteger(id) || id < 16 || id > 2147483647) return new Response(null, { status: 404 })
+      const [row] = await db
+        .select({ image: productPhotos.localWebp })
+        .from(productPhotos)
+        .where(eq(productPhotos.id, id))
+      if (row?.image) data = Buffer.from(row.image, 'base64')
+    }
     if (!data) return new Response(null, { status: 404 })
     return new Response(new Uint8Array(data), {
       headers: {

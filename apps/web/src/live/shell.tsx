@@ -7,6 +7,7 @@ import {
   ChevronRight,
   ChevronsUpDown,
   Command,
+  BookOpen,
   LogOut,
   Menu,
   Moon,
@@ -24,7 +25,7 @@ import { Mark, Sheet, Input } from './shared'
 type NavItem = [string, string, LucideIcon, string[]]
 const groups = [
   ['Service', ['dashboard', 'pos', 'orders', 'kitchen', 'tables']],
-  ['Menu', ['menu', 'combos', 'catalog']],
+  ['Menu', ['menu', 'combos', 'offers', 'catalog']],
   ['Business', ['purchases', 'inventory', 'customers', 'rewards', 'reports']],
   ['Workspace', ['staff', 'roles', 'tenants', 'settings']],
 ] as const
@@ -37,6 +38,8 @@ const aliases: Record<string, string> = {
   inventory: 'stock ingredients',
   purchases: 'supplier procurement',
   catalog: 'catalogue items',
+  offers: 'deals buy get free percentage promotion discounts',
+  customers: 'birthdays visits history',
   rewards: 'loyalty free gifts visits',
   tables: 'qr dine in',
   dashboard: 'home dashboard',
@@ -227,6 +230,11 @@ export function Shell({
             <ArrowUpRight />
           </a>
         )}
+        <a className="mobile-link" href="/guide" target="_blank" rel="noreferrer">
+          <BookOpen />
+          Action guide
+          <ArrowUpRight />
+        </a>
       </nav>
       <div className="account-line">
         <span>{u.name.slice(0, 1).toUpperCase()}</span>

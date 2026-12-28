@@ -1,4 +1,19 @@
 import type * as s from '../../server/schema'
+export type RecipePart = { id: string; qty: number }
+export type Deal = {
+  kind: 'free' | 'percent'
+  days: number[]
+  items: string[]
+  minimum: number
+  quantity: number
+  percent: number
+  freeId?: string
+  freeQty: number
+  repeat: boolean
+}
+export type Offer = Pick<typeof s.offers.$inferSelect, 'id' | 'name' | 'active' | 'rule'>
+export type Wallet = { visits: number; gifts: { id: string; expires: string }[] }
+export type Customer = { id: string; phone: string; name: string | null; dob: string | null } & Wallet
 export type Group = { name: string; min: number; max: number; options: { id: string; extra: number }[] }
 export type Line = {
   id: string
@@ -6,12 +21,24 @@ export type Line = {
   qty: number
   price: number
   choices: string[]
+  parts?: string[]
+  offerId?: string
+  round?: number
+  gift?: boolean
   photo: number | null
 }
 export type Selection = { id: string; qty: number; picks: string[][] }
 export type PurchaseLine = { id: string; qty: number; price: number }
 export type Product = typeof s.products.$inferSelect
-export type Dish = Product & { available: boolean }
+export type Dish = Product & {
+  available: boolean
+  localName?: string | null
+  localDescription?: string | null
+  localPhoto?: number | null
+  globalName?: string
+  track?: boolean
+  recipe?: RecipePart[]
+}
 export type Combo = typeof s.combos.$inferSelect
 export type Restaurant = Omit<typeof s.restaurants.$inferSelect, 'created'>
 export type Staff = Pick<
@@ -19,7 +46,10 @@ export type Staff = Pick<
   'name' | 'email' | 'id' | 'role' | 'active' | 'restaurantId'
 >
 export type User = Staff & { orgId: string; root: boolean }
-export type Order = Omit<typeof s.orders.$inferSelect, 'created' | 'completed' | 'device'> & {
+export type Order = Omit<
+  typeof s.orders.$inferSelect,
+  'created' | 'completed' | 'device' | 'usage' | 'additions' | 'giftId'
+> & {
   created: string
   completed: string | null
 }
@@ -32,7 +62,8 @@ export type State = {
   catalog: Product[]
   orders: Order[]
   staff: Staff[]
-  customers: { id: string; phone: string; visits: number }[]
+  customers: Customer[]
+  offers: Offer[]
   supplies: (typeof s.supplies.$inferSelect)[]
   suppliers: (typeof s.suppliers.$inferSelect)[]
   purchases: (Omit<typeof s.purchases.$inferSelect, 'created'> & { created: string })[]
@@ -44,6 +75,10 @@ export type Guest = {
   menu: Dish[]
   combos: Combo[]
   visits: number
+  offers: Offer[]
+  wallet?: Wallet
+  linked?: boolean
+  hasOlder: boolean
   history: Order[]
   last4: string
 }
@@ -91,6 +126,7 @@ export function selectionLine(selection: Selection, menu: Dish[], combos: Combo[
     qty: selection.qty,
     price,
     choices,
+    parts: selection.picks.flat(),
     photo: menu.find((d) => d.id === combo.groups.flatMap((g) => g.options)[0]?.id)?.photo ?? null,
   }
 }
