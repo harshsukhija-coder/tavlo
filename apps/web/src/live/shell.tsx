@@ -1,4 +1,5 @@
 'use client'
+import { switchAppearance } from '../appearance'
 import { Choice } from './choice'
 import { useState, useEffect, useRef, type ReactNode, type KeyboardEvent } from 'react'
 import { Dialog } from 'radix-ui'
@@ -67,14 +68,7 @@ export function ThemeSwitch() {
       className="round-key"
       aria-label={light ? 'Use dark theme' : 'Use light theme'}
       title={light ? 'Dark theme' : 'Light theme'}
-      onClick={() => {
-        const newValue = !light
-        document.documentElement.classList.toggle('pearl', newValue)
-        set(newValue)
-        try {
-          localStorage.setItem('tavlo-appearance', newValue ? 'pearl' : 'night')
-        } catch {}
-      }}
+      onClick={({ currentTarget }) => switchAppearance(currentTarget, !light, () => set(!light))}
     >
       {light ? <Moon /> : <Sun />}
     </button>

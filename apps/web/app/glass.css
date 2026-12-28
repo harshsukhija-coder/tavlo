@@ -1,13 +1,10 @@
 /* Training shares the site palette, including offline mode. */
 .app {
   --edge: var(--rule);
-  --gleam: var(--violet-tint);
-  --neutral: var(--violet-tint);
-  --floor-shadow: #8356ea23;
+  --gleam: var(--tint);
+  --neutral: var(--tint);
+  --floor-shadow: #0002;
   --sheet: var(--nav);
-}
-.app:before {
-  background: var(--sky);
 }
 .app:after {
   opacity: 0.026;
@@ -103,7 +100,7 @@ aside {
 }
 .nav-section button[aria-current='page'] {
   color: var(--text);
-  background: linear-gradient(110deg, var(--violet-tint), #ffffff0f);
+  background: linear-gradient(110deg, var(--tint), #ffffff0f);
   box-shadow:
     inset 0 1px 1px var(--edge),
     inset 0 0 0 1px var(--line);
@@ -111,7 +108,7 @@ aside {
 }
 .nav-section button[aria-current='page'] svg {
   color: var(--flare);
-  fill: var(--violet-tint);
+  fill: var(--tint);
 }
 .nav-section p {
   font-size: 10px;
@@ -145,12 +142,12 @@ aside {
     0 4px 16px #0001;
 }
 .avatar {
-  background: linear-gradient(125deg, #efd7ff, #b59aff 85%);
-  color: #2c1849;
+  background: var(--ink);
+  color: var(--void);
   font-size: 13px;
 }
 .shop {
-  background: var(--violet-tint);
+  background: var(--tint);
 }
 .restaurant-switch {
   display: flex;
@@ -382,16 +379,16 @@ main {
   top: calc(100% + 12px);
 }
 .chart-line {
-  filter: drop-shadow(0 0 6px #a681ff66);
+  filter: drop-shadow(0 0 6px var(--rule));
 }
 .marker {
-  border-color: #c09dff96;
+  border-color: var(--rule);
 }
 .marker i {
   background: var(--flare);
   box-shadow:
-    0 0 0 6px #b794ff26,
-    0 0 16px #c3afff94;
+    0 0 0 6px var(--rule),
+    0 0 16px var(--rule);
 }
 .chart-meta,
 .floor-bottom {
@@ -432,7 +429,7 @@ main {
   font-family: var(--face);
 }
 .floor {
-  background: linear-gradient(123deg, #ffffff16, transparent 60%, #ffcca919), var(--surface);
+  background: linear-gradient(123deg, #ffffff16, transparent 60%, var(--rule)), var(--surface);
 }
 .floor .panel-head {
   padding-bottom: 0;
@@ -916,7 +913,7 @@ main {
     color: var(--flare);
   }
   .dock button[aria-current='page'] svg {
-    fill: var(--violet-tint);
+    fill: var(--tint);
     stroke-width: 2.15;
   }
   .dock .create {
@@ -1472,7 +1469,7 @@ main {
   opacity: 0.14;
 }
 .light .gauge-track {
-  color: #5b4132;
+  color: var(--ink);
   opacity: 0.12;
 }
 .x-labels {

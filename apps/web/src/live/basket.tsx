@@ -16,7 +16,7 @@ export function Counter({ qty, set, max = 50 }: { qty: number; set: (v: number) 
       <button type="button" aria-label="Decrease" disabled={!qty} onClick={() => set(qty - 1)}>
         <Minus size={16} />
       </button>
-      <b>{qty}</b>
+      <b key={qty}>{qty}</b>
       <button type="button" aria-label="Increase" disabled={qty >= max} onClick={() => set(qty + 1)}>
         <Plus size={16} />
       </button>
@@ -436,7 +436,7 @@ export function BasketControls({ basket: b }: { basket: Basket }) {
     <>
       {b.items.length > 0 && (
         <Button className={'open-basket' + (b.guest ? ' dine-basket' : '')} onClick={() => b.open(true)}>
-          <ShoppingBag />
+          <ShoppingBag key={b.quantity} />
           View cart · {b.quantity}
           <b>{money(b.total)}</b>
           <ArrowRight />

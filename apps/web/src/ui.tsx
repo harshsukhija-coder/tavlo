@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type MouseEventHandler,
   type ReactNode,
 } from 'react'
 import { AlertCircle, Check, ChevronDown, Inbox, Search, Utensils, X } from 'lucide-react'
@@ -32,7 +33,7 @@ type Context = {
   login: (u: Employee) => void
   logout: () => void
   theme: string
-  toggleTheme: () => void
+  toggleTheme: MouseEventHandler<HTMLButtonElement>
   low: boolean
   toggleLow: () => void
 }

@@ -1,4 +1,5 @@
 'use client'
+import { switchAppearance } from './appearance'
 import { LoadingScreen } from './loading'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -783,11 +784,9 @@ export default function App() {
           go('login')
         },
         theme,
-        toggleTheme: () => {
-          const v = theme === 'dark' ? 'light' : 'dark'
-          setTheme(v)
-          localStorage.setItem('tavlo-appearance', v === 'light' ? 'pearl' : 'night')
-          document.documentElement.classList.toggle('pearl', v === 'light')
+        toggleTheme: ({ currentTarget }) => {
+          const light = theme === 'dark'
+          switchAppearance(currentTarget, light, () => setTheme(light ? 'light' : 'dark'))
         },
         low,
         toggleLow: () => {

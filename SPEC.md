@@ -13,9 +13,11 @@ Tavlo gives each restaurant a menu, a dine-in order queue, purchasing and a loya
 
 ## Landing page and motion
 
-The green and charcoal landing page pairs a vegetarian dish with a record sleeve and an interactive sample ticket. A canvas draws drifting particles and responds to a pointer or swipe. The example ticket in the service walkthrough cycles through New order, Preparing and Ready to serve. Its data is illustrative and never creates a restaurant order. The landing page, sign-in, staff, guest and training surfaces share a browser appearance preference. Dark is the default. Decorative food images are vegetarian. Product lists and orders retain their actual items.
+The landing page, sign-in, staff, guest and training screens share a browser appearance preference. Dark mode uses a black canvas and white primary controls. Light mode reverses those colours. Green highlights active controls, progress and small brand details. Photos retain their colour, and warnings and food labels keep their own status colours. Dark mode is the default.
 
-The canvas uses a lower particle count on phones and stops its frame loop outside the viewport. A visible pause button freezes ongoing motion. Visitors who prefer reduced motion see a static composition. Registration, sign-in, the demo and guest ordering remain accessible with motion disabled.
+The landing page pairs a vegetarian dish with a rotating record and an interactive sample ticket. Move the pointer over the record sleeve to tilt it. Use the previous and next controls to step through the sample order. The example ticket in the service walkthrough cycles through New order, Preparing and Ready to serve. Neither preview creates an order.
+
+The canvas uses a lower particle count on phones and stops its frame loop outside the viewport. The pause button stops the continuous animations. Theme changes spread from the theme button in browsers that support view transitions. Reduced motion keeps the composition still and makes theme changes instant. Registration, sign-in, the demo and guest ordering remain accessible with motion disabled.
 
 ## Tenancy and roles
 

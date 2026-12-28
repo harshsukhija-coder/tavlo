@@ -8,12 +8,18 @@ test('Pulse order preview can move forward and back', async ({ page }) => {
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 880 })
       await page.evaluate(() => document.fonts.ready)
-      await page.waitForTimeout(700)
+      await page.waitForTimeout(1050)
       await page.screenshot({ path: '/tmp/pulse-' + width + '.png' })
+      await page.getByRole('button', { name: 'Use light theme' }).click()
+      await page.waitForTimeout(800)
+      await page.screenshot({ path: '/tmp/pulse-light-' + width + '.png' })
+      await page.getByRole('button', { name: 'Use dark theme' }).click()
+      await page.waitForTimeout(600)
     }
   }
   await page.getByLabel('Next order stage').click()
   await expect(page.locator('.pulse-deck')).toContainText('Ready to serve')
+  await expect(page.locator('.pulse-seek [data-played=true]')).toHaveCount(3)
   await page.getByLabel('Previous order stage').click()
   await expect(page.locator('.pulse-deck')).toContainText('In the kitchen')
 })
@@ -46,6 +52,9 @@ test('mobile restaurant menu, discounts, profile, additions and archive', async 
     await page.locator('.net-card').waitFor()
     await page.waitForTimeout(600)
     await page.screenshot({ path: '/tmp/pulse-dashboard.png' })
+    await page.getByRole('button', { name: 'Use light theme' }).click()
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: '/tmp/pulse-dashboard-light.png' })
     await page.setViewportSize({ width: 390, height: 844 })
   }
   await page.goto('/menu')
@@ -77,6 +86,10 @@ test('mobile restaurant menu, discounts, profile, additions and archive', async 
   try {
     await guest.goto('/dine/' + id + '?table=2')
     await expect(guest.getByText('Pulse lunch')).toBeVisible()
+    if (process.env.PULSE_PREVIEWS) {
+      await guest.waitForTimeout(600)
+      await guest.screenshot({ path: '/tmp/pulse-guest.png' })
+    }
     await guest.getByRole('button', { name: 'Add Pulse pizza' }).click()
     await guest.getByRole('button', { name: /View cart/ }).click()
     await guest.getByLabel('Mobile number').fill('9451234567')

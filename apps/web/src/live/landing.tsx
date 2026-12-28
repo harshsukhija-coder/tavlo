@@ -75,14 +75,43 @@ const questions = [
     'Open the interactive demo to try the training workspace with sample data. Create an account for a separate restaurant backed by the live database.',
   ],
 ]
-function ServicePlayer() {
+function ServicePlayer({ paused }: { paused: boolean }) {
   const stages = ['Order received', 'In the kitchen', 'Ready to serve', 'Served', 'Bill paid']
   const [at, select] = useState(1)
   function step(n: number) {
     select((i) => (i + n + stages.length) % stages.length)
   }
   return (
-    <div className="pulse-player" role="group" aria-label="Sample order tracker">
+    <div
+      className="pulse-player"
+      role="group"
+      aria-label="Sample order tracker"
+      onPointerMove={(event) => {
+        if (
+          paused ||
+          event.pointerType !== 'mouse' ||
+          matchMedia('(prefers-reduced-motion: reduce)').matches
+        )
+          return
+        const player = event.currentTarget
+        const rect = player.getBoundingClientRect()
+        const x = (event.clientX - rect.left) / rect.width - 0.5
+        const y = (event.clientY - rect.top) / rect.height - 0.5
+        player.style.setProperty('--tilt-x', -y * 10 + 'deg')
+        player.style.setProperty('--tilt-y', x * 12 + 'deg')
+        player.style.setProperty('--shine', 50 + x * 100 + '%')
+      }}
+      onPointerLeave={({ currentTarget }) => {
+        for (const prop of ['--tilt-x', '--tilt-y', '--shine']) currentTarget.style.removeProperty(prop)
+      }}
+    >
+      <svg className="pulse-orbit" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+        <circle cx="50" cy="50" r="39" />
+        <circle cx="50" cy="50" r="44" pathLength="360" strokeDasharray=".13 1.87" strokeWidth="1.5" />
+        <circle cx="50" cy="50" r="49" />
+        <circle cx="50" cy="1" r=".52" fill="var(--flare)" stroke="none" />
+        <circle cx="89" cy="50" r=".4" fill="var(--fog)" stroke="none" />
+      </svg>
       <div className="pulse-vinyl" aria-hidden="true" />
       <div className="pulse-sleeve">
         <span>Table 04</span>
@@ -99,7 +128,7 @@ function ServicePlayer() {
             <small>
               Sample order · {at + 1} / {stages.length}
             </small>
-            <b>{stages[at]}</b>
+            <b key={at}>{stages[at]}</b>
           </div>
           <button onClick={() => step(-1)} aria-label="Previous order stage">
             <SkipBack size={17} fill="currentColor" />
@@ -108,8 +137,10 @@ function ServicePlayer() {
             <SkipForward size={17} fill="currentColor" />
           </button>
         </div>
-        <div className="pulse-seek">
-          <i style={{ width: ((at + 1) / stages.length) * 100 + '%' }} />
+        <div className="pulse-seek" aria-hidden="true">
+          {stages.map((stage, i) => (
+            <i key={stage} data-played={i <= at} />
+          ))}
         </div>
       </div>
     </div>
@@ -184,7 +215,15 @@ export default function Landing() {
               <h1>
                 Your restaurant,
                 <br />
-                <em>in perfect sync.</em>
+                <em>
+                  in perfect{' '}
+                  <span className="sync-mark">
+                    sync<span>.</span>
+                    <svg viewBox="0 0 196 25" preserveAspectRatio="none" aria-hidden="true">
+                      <path d="M2 20C40 9 119 1 189 6Q191 6 191 8Q190 10 186 10C122 7 61 14 3 23Q0 23 2 20Z" />
+                    </svg>
+                  </span>
+                </em>
               </h1>
               <p>Take orders, run the kitchen and reward regulars from one place.</p>
               <div className="hero-actions">
@@ -207,8 +246,7 @@ export default function Landing() {
                 </a>
               </div>
             </div>
-            <ServicePlayer />
-            <div className="stamp-v" aria-hidden="true" />
+            <ServicePlayer paused={paused} />
           </section>
         </div>
       </div>

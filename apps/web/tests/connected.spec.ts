@@ -42,6 +42,7 @@ test('animated landing supports pause and reduced motion on a phone', async ({ p
   await page.getByRole('button', { name: 'Pause animation' }).click()
   await expect(page.getByRole('button', { name: 'Play animation' })).toBeVisible()
   await page.waitForTimeout(200)
+  await expect(page.locator('.pulse-vinyl')).toHaveCSS('animation-play-state', 'paused')
   const paused = await snapshot()
   await page.waitForTimeout(180)
   expect((await snapshot()) === paused).toBe(true)
@@ -50,7 +51,9 @@ test('animated landing supports pause and reduced motion on a phone', async ({ p
   await page.setViewportSize({ width: 360, height: 780 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.reload()
-  await expect(page.locator('.stamp-v')).toHaveCSS('animation-name', 'none')
+  for (const target of ['.pulse-vinyl', '.pulse-orbit', '.pulse-sleeve', '.sync-mark svg']) {
+    await expect(page.locator(target)).toHaveCSS('animation-name', 'none')
+  }
   await expect(page.locator('.pause-v')).toBeHidden()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
   await page.getByRole('link', { name: 'Find a restaurant' }).click()
@@ -79,8 +82,9 @@ test('Tavlo branding and theme follow a guest from the homepage to sign-in and t
       })
   const dark = await titleStyle()
   await page.getByRole('button', { name: 'Use light theme' }).click()
+  await expect.poll(titleStyle).toEqual({ ...dark, color: 'rgb(0, 0, 0)' })
   const light = await titleStyle()
-  expect(light.color).not.toBe(dark.color)
+  expect(dark.color).toBe('rgb(255, 255, 255)')
   for (const path of ['/login', '/signup', '/training']) {
     await page.goto(path)
     await checkLogo()

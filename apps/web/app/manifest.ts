@@ -5,8 +5,8 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: 'Tavlo',
     display: 'standalone',
     start_url: '/',
-    theme_color: '#090b0a',
-    background_color: '#090b0a',
+    theme_color: '#000000',
+    background_color: '#000000',
     icons: [
       { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' },
       { src: '/tavlo-192.png', sizes: '192x192', type: 'image/png' },

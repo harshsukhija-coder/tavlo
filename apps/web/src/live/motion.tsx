@@ -30,7 +30,7 @@ export function Dust({ paused }: { paused: boolean }) {
       prev = 0,
       time = 0
     const pointer = { x: -1000, y: -1000 }
-    // A short-lived swirl of spice flecks follows a swipe or pointer movement.
+    // Small glints follow the pointer and fade as they drift away.
     const sparks: { x: number; y: number; vx: number; vy: number; life: number; size: number }[] = []
     let previousMove = 0
     function clear() {
@@ -39,7 +39,7 @@ export function Dust({ paused }: { paused: boolean }) {
     const particles = Array.from({ length: 135 }, (_, i) => ({
       x: Math.random(),
       y: Math.random(),
-      r: 1 + Math.random() * 2.3,
+      r: 0.65 + Math.random() * 1.75,
       a: Math.random() * 6.28,
       dx: 0,
       dy: 0,
@@ -79,6 +79,9 @@ export function Dust({ paused }: { paused: boolean }) {
       prev = now
       time += dt
       ctx.clearRect(0, 0, w, h)
+      const light = document.documentElement.classList.contains('pearl')
+      const ink = light ? '#000' : '#fff'
+      const accent = light ? '#007638' : '#47e881'
       for (const p of visibleParticles) {
         const x = p.x * w + Math.sin(time * 0.58 + p.a) * 32
         const y = (p.y * h - ((time * p.s) % h) + h) % h
@@ -90,13 +93,9 @@ export function Dust({ paused }: { paused: boolean }) {
         p.dy += (b * k - p.dy) * dt * 6
         const xx = x + p.dx,
           yy = y + p.dy
-        const textZone =
-          xx > w * 0.22 &&
-          xx < w * (w < 800 ? 0.95 : 0.78) &&
-          yy > h * 0.14 &&
-          yy < h * (w < 800 ? 0.57 : 0.83)
-        ctx.globalAlpha = (textZone ? 0.13 : 0.66) * (0.79 + 0.2 * Math.sin(time + p.a))
-        ctx.fillStyle = ['#e0ffed', '#58f494', '#ffb783', '#65f3bf'][p.kind % 4]
+        const textZone = xx < w * (w < 840 ? 1 : 0.54) && yy > h * 0.1 && yy < h * (w < 840 ? 0.57 : 0.83)
+        ctx.globalAlpha = (textZone ? 0.1 : light ? 0.3 : 0.56) * (0.75 + 0.25 * Math.sin(time + p.a))
+        ctx.fillStyle = p.kind % 6 === 0 ? accent : ink
         ctx.save()
         ctx.translate(xx, yy)
         ctx.rotate(time * 0.65 + p.a)
@@ -126,7 +125,7 @@ export function Dust({ paused }: { paused: boolean }) {
           continue
         }
         ctx.globalAlpha = p.life * 0.68
-        ctx.fillStyle = p.size > 4 ? '#ff7536' : '#e6a122'
+        ctx.fillStyle = p.size > 4 ? accent : ink
         ctx.beginPath()
         ctx.ellipse(p.x, p.y, p.size * p.life, p.size * p.life * 0.55, p.life * 5, 0, 2 * Math.PI)
         ctx.fill()

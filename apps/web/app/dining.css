@@ -86,7 +86,7 @@
   justify-content: center;
 }
 .table-chip {
-  background: var(--violet-tint);
+  background: var(--tint);
   color: var(--accent);
   border-color: var(--rim);
 }
@@ -243,8 +243,8 @@
 }
 .special-banner {
   background:
-    radial-gradient(ellipse 75% 145% at 84% 94%, #39cb8057, transparent),
-    linear-gradient(123deg, var(--film), #39cb8024), var(--glass);
+    radial-gradient(ellipse 75% 145% at 84% 94%, var(--tint), transparent),
+    linear-gradient(123deg, var(--film), transparent), var(--glass);
   border: 1px solid var(--rim);
   flex: 1 0 48%;
   min-height: 224px;
@@ -266,9 +266,9 @@
   z-index: -1;
   border: 1px solid var(--rule);
   box-shadow:
-    0 0 0 30px #39cb8009,
-    0 0 0 60px #39cb8009,
-    0 0 0 90px #39cb8009;
+    0 0 0 30px var(--film),
+    0 0 0 60px var(--film),
+    0 0 0 90px var(--film);
 }
 .special-copy {
   display: flex;
@@ -279,7 +279,7 @@
 }
 .special-banner .kicker,
 .scan-banner .kicker {
-  color: var(--sun);
+  color: var(--flare);
   gap: 7px;
   font-size: 12px;
 }
@@ -420,7 +420,7 @@
 }
 .menu-dish .plate:has(svg),
 .special-art .plate:has(svg) {
-  background: var(--violet-tint);
+  background: var(--tint);
   border: 5px double var(--edge);
 }
 .menu-dish .plate svg,
@@ -474,7 +474,7 @@
 .plus-dish {
   background: var(--action);
   color: var(--btn-ink);
-  box-shadow: 0 4px 14px #39cb802e;
+  box-shadow: 0 4px 14px #0002;
 }
 .dish-price .qty {
   color: var(--accent);
@@ -495,12 +495,12 @@
   width: min(55%, 224px);
   margin: auto;
 }
-@media (hover: hover) {
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .menu-dish:hover {
     border-color: var(--gleam);
     transform: translateY(-3px);
   }
-  .inspect-dish:hover .plate,
+  .inspect-dish:is(:hover, :focus-visible) .plate,
   .special-banner:hover .plate {
     transform: scale(1.05) rotate(4deg);
   }
@@ -629,7 +629,7 @@
 .pick-option[aria-pressed='true'],
 .pick-option[data-picked='true'],
 .combo-presets button[aria-pressed='true'] {
-  background: var(--violet-tint);
+  background: var(--tint);
   border-color: var(--rim);
 }
 .pick-option[aria-pressed='true'] > i {
@@ -709,8 +709,8 @@
   padding: clamp(19px, 4vw, 28px);
   border: 1px solid var(--edge);
   background:
-    radial-gradient(ellipse 80% 120% at 100% 10%, var(--violet-tint), transparent),
-    linear-gradient(135deg, var(--violet-tint), transparent), var(--glass);
+    radial-gradient(ellipse 80% 120% at 100% 10%, var(--tint), transparent),
+    linear-gradient(135deg, var(--tint), transparent), var(--glass);
 }
 .loyalty-v .kicker,
 .tracker .kicker {
@@ -745,7 +745,7 @@
 .stamp-grid .gift-stamp {
   color: var(--accent);
   border-color: var(--accent);
-  box-shadow: inset 0 0 20px var(--violet-tint);
+  box-shadow: inset 0 0 20px var(--tint);
 }
 .stamp-grid progress {
   grid-column: 1/-1;
@@ -771,7 +771,7 @@
 }
 .tracker {
   padding: 18px 15px;
-  background: linear-gradient(150deg, var(--peach-tint), transparent), var(--tone);
+  background: linear-gradient(150deg, var(--tint), transparent), var(--tone);
 }
 .tracker .kicker {
   color: var(--green);
@@ -820,9 +820,7 @@
   text-align: center;
 }
 .reward-stage {
-  background:
-    radial-gradient(ellipse at 50% 34%, #ffb07b45, transparent 55%),
-    linear-gradient(130deg, #39cb8026, #39cb8036);
+  background: radial-gradient(ellipse at 50% 34%, var(--tint), transparent 55%), var(--panel);
 }
 .reward-stage .stars {
   position: absolute;
@@ -1480,6 +1478,23 @@
   .unwrapped .plate {
     animation: unwrap 0.65s ease-out backwards;
   }
+  .qty b {
+    display: inline-block;
+    animation: step-quantity 0.24s ease-out;
+  }
+  .open-basket > svg:first-child {
+    transform-origin: center top;
+    animation: swing-bag 0.43s ease-out;
+  }
+  .favorite-dish[aria-pressed='true']::after {
+    content: '';
+    position: absolute;
+    inset: 2px;
+    border: 1px solid var(--flare);
+    border-radius: 50%;
+    pointer-events: none;
+    animation: saved-ring 0.4s ease-out forwards;
+  }
   .favorite-dish[aria-pressed='true'] svg {
     animation: unwrap 0.32s ease-out;
   }
@@ -1539,4 +1554,31 @@
   display: flex;
   margin: 28px auto;
   min-width: 215px;
+}
+
+@keyframes saved-ring {
+  from {
+    scale: 0.55;
+  }
+  to {
+    scale: 1.45;
+    opacity: 0;
+  }
+}
+@keyframes step-quantity {
+  from {
+    translate: 0 3px;
+    scale: 0.8;
+  }
+  60% {
+    scale: 1.13;
+  }
+}
+@keyframes swing-bag {
+  25% {
+    rotate: -16deg;
+  }
+  65% {
+    rotate: 9deg;
+  }
 }
